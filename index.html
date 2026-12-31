@@ -158,7 +158,7 @@
       <div class="results-head">
         <div>
           <h2 id="ranking-title">Ranking</h2>
-          <p class="muted small">Os 20 melhores tempos do clã. Só entra quando você bate seu recorde.</p>
+          <p class="muted small">Os 20 melhores tempos do clã. Só entra quando você bate seu recorde. Cada sequência de teclas tem seu próprio ranking.</p>
         </div>
         <button id="rank-refresh" class="button small-button" type="button">Atualizar</button>
       </div>
@@ -175,6 +175,11 @@
           <select id="rank-jutsu"></select>
         </div>
       </div>
+      <div class="field rank-version-field" id="rank-version-field" hidden>
+        <label for="rank-version">Versão (teclas)</label>
+        <select id="rank-version"></select>
+      </div>
+      <p id="rank-version-note" class="muted small rank-version-note" hidden></p>
       <p id="rank-status" class="rank-status" role="status" aria-live="polite"></p>
       <div class="table-wrap" id="rank-table-wrap">
         <table id="rank-table" hidden>

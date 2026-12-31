@@ -314,7 +314,7 @@ const DEFAULT_JUTSUS = [
             comboTime = Math.round(now - comboStart);
             record(data.stats.combos[data.activeCombo], comboTime);
             phase = "combo-done";
-            submitRank(activeCombo().name, "combo", comboTime);
+            submitRank(activeCombo().name, "combo", comboTime, comboSequence(activeCombo()));
             feedback("Fechou em " + ms(comboTime) + ". Enter pra repetir.", "good");
           } else {
             phase = "success";
@@ -324,7 +324,7 @@ const DEFAULT_JUTSUS = [
         } else {
           phase = "success";
           feedback((newBest ? "Novo recorde: " : "Certo: ") + ms(shownTime) + ".", "good");
-          submitRank(current.name, "livre", shownTime);
+          submitRank(current.name, "livre", shownTime, jutsuSequence(current));
           transition = setTimeout(advance, 700);
         }
       } else {
@@ -488,7 +488,7 @@ const DEFAULT_JUTSUS = [
         comboTime = Math.round(now - comboStart);
         record(data.stats.combos[data.activeCombo], comboTime);
         phase = "combo-done";
-        submitRank(activeCombo().name, "combo", comboTime);
+        submitRank(activeCombo().name, "combo", comboTime, comboSequence(activeCombo()));
         feedback("Fechou em " + ms(comboTime) + ". Enter pra repetir.", "good");
       } else {
         phase = "success";
@@ -498,7 +498,7 @@ const DEFAULT_JUTSUS = [
     } else {
       phase = "success";
       feedback((newBest ? "Novo recorde: " : "Lançou: ") + ms(releaseTime) + ".", "good");
-      submitRank(current.name, "mouse", releaseTime);
+      submitRank(current.name, "mouse", releaseTime, jutsuSequence(current));
       transition = setTimeout(advance, 1000);
     }
     $("mouse-seals").textContent = ms(shownTime);
@@ -1590,8 +1590,10 @@ $("manage-main-slot").appendChild($("manage-confirm"));
       try {
         for (const [id, value] of Array.from(rankBests.entries())) {
           if (!value.pending) continue;
-          const [name, jutsu, modo] = JSON.parse(id);
-          await rankRequest("", { ninja: name, jutsu, modo, tempo_ms: value.time });
+          const [name, jutsu, modo, sequencia] = JSON.parse(id);
+          const body = { ninja: name, jutsu, modo, tempo_ms: value.time };
+          if (typeof sequencia === "string" && sequencia) body.sequencia = sequencia;
+          await rankRequest("", body);
           sent = true;
           const latest = rankBests.get(id);
           if (latest && latest.time === value.time) {
@@ -1617,7 +1619,7 @@ $("manage-main-slot").appendChild($("manage-confirm"));
     return sendingRanks;
   }
 
-  function submitRank(name, modo, time) {
+  function submitRank(name, modo, time, sequencia) {
     time = Math.round(time);
     if (!ninja || !Number.isFinite(time) || time < 150) return;
     if (time > 60000) {
@@ -1631,7 +1633,7 @@ $("manage-main-slot").appendChild($("manage-confirm"));
     if ($("rank-notice").textContent && /O ranking aceita/.test($("rank-notice").textContent)) rankNotice("");
     readRankBests();
     const existingPlayer = Array.from(rankBests.keys()).map(k => JSON.parse(k)[0]).find(n => sameNinja(n, ninja));
-    const id = JSON.stringify([existingPlayer || ninja, name, modo]);
+    const id = JSON.stringify([existingPlayer || ninja, name, modo, sequencia || ""]);
     const previous = rankBests.get(id);
     if (previous && time >= previous.time) {
       if (Array.from(rankBests.values()).some(v => v.pending)) flushRanks();
@@ -1649,9 +1651,43 @@ $("manage-main-slot").appendChild($("manage-confirm"));
 
   let rankMode = "livre";
   let rankName = "";
+  let rankVersion = null;
   let rankRequestId = 0;
   let rankRows = [];
   const remoteRankNames = { livre: new Set(), combo: new Set(), mouse: new Set() };
+  const UNKNOWN_VERSION = "?";
+
+  const keyText = (keys) => Array.isArray(keys) ? keys.map(k => String(k).toUpperCase()).join("") : "";
+  function jutsuSequence(j) { return j ? keyText(j.keys) : ""; }
+  function comboSequence(c) {
+    if (!c || !Array.isArray(c.steps)) return "";
+    const parts = c.steps.map(id => jutsuSequence(byId(id)));
+    return parts.some(p => !p) ? "" : parts.join("/");
+  }
+  function rowVersion(row) {
+    return typeof row.sequencia === "string" && row.sequencia ? row.sequencia : UNKNOWN_VERSION;
+  }
+  function showSequence(seq, modo) {
+    if (seq === UNKNOWN_VERSION) return "Versão desconhecida";
+    const spaced = part => Array.from(part).join(" ");
+    return modo === "combo" ? seq.split("/").map(spaced).join("  /  ") : spaced(seq);
+  }
+  // Versão padrão de um nome: a sequência original, se o nome é de um jutsu ou combo padrão.
+  // Pra nomes criados pelos jogadores, a sequência que você usa com esse nome; se não tiver, null.
+  function standardSequence(modo, name) {
+    if (!name) return null;
+    if (modo === "combo") {
+      if (name === DEFAULT_COMBO.name) {
+        return DEFAULT_COMBO.steps.map(id => keyText((DEFAULT_JUTSUS.find(j => j.id === id) || {}).keys)).join("/");
+      }
+      const mine = data.combos.find(c => c.name === name);
+      return mine ? comboSequence(mine) || null : null;
+    }
+    const def = DEFAULT_JUTSUS.find(j => j.name === name);
+    if (def) return keyText(def.keys);
+    const mine = JUTSUS.find(j => j.name === name);
+    return mine ? jutsuSequence(mine) || null : null;
+  }
 
   function localRankNames(modo) {
     const items = modo === "combo" ? data.combos : JUTSUS;
@@ -1669,11 +1705,55 @@ $("manage-main-slot").appendChild($("manage-confirm"));
     $("rank-mode").value = rankMode;
   }
 
+  function versionChoices() {
+    const counts = new Map();
+    rankRows.forEach(row => {
+      const v = rowVersion(row);
+      counts.set(v, (counts.get(v) || 0) + 1);
+    });
+    const standard = standardSequence(rankMode, rankName);
+    const known = Array.from(counts.keys()).filter(v => v !== UNKNOWN_VERSION)
+      .sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
+    let fallback = standard;
+    if (!fallback) fallback = known[0] || (counts.has(UNKNOWN_VERSION) ? UNKNOWN_VERSION : null);
+    const list = [];
+    if (standard) list.push(standard);
+    known.forEach(v => { if (!list.includes(v)) list.push(v); });
+    if (counts.has(UNKNOWN_VERSION)) list.push(UNKNOWN_VERSION);
+    if (!list.length && fallback) list.push(fallback);
+    return { list, standard, fallback, counts };
+  }
+
+  function fillRankVersions() {
+    const info = versionChoices();
+    if (rankVersion === null || !info.list.includes(rankVersion)) rankVersion = info.fallback;
+    const items = info.list.map(v => {
+      let label;
+      if (v === UNKNOWN_VERSION) label = "Versão desconhecida (tempos antigos)";
+      else if (v === info.standard) label = "Padrão: " + showSequence(v, rankMode);
+      else label = "Versão diferente: " + showSequence(v, rankMode);
+      return { id: v, label };
+    });
+    fillSelect($("rank-version"), items, rankVersion);
+    $("rank-version-field").hidden = !rankName || items.length === 0;
+    const note = $("rank-version-note");
+    let text = "";
+    if (rankName && rankVersion === UNKNOWN_VERSION) {
+      text = "Esses tempos foram marcados antes do ranking guardar as teclas, então não dá pra saber qual sequência foi usada. Eles ficam separados das outras versões.";
+    } else if (rankName && rankVersion && info.standard && rankVersion !== info.standard) {
+      text = "Essa versão usa teclas diferentes da padrão.";
+    } else if (rankName && info.counts.has(UNKNOWN_VERSION)) {
+      text = "Tempos antigos, de antes do ranking guardar as teclas, ficam em Versão desconhecida.";
+    }
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
   function renderRanking() {
     const body = $("rank-body");
     body.replaceChildren();
     const best = new Map();
-    const sorted = rankRows.slice().sort((a, b) =>
+    const sorted = rankRows.filter(row => rowVersion(row) === rankVersion).sort((a, b) =>
       a.tempo_ms - b.tempo_ms || new Date(a.created_at) - new Date(b.created_at));
     sorted.forEach(row => {
       const key = row.ninja.normalize("NFC").toLocaleLowerCase("pt-BR");
@@ -1701,6 +1781,7 @@ $("manage-main-slot").appendChild($("manage-confirm"));
       $("rank-own").textContent = "Você tá em " + (mineIndex + 1) + "º com " +
         (all[mineIndex].tempo_ms / 1000).toFixed(3).replace(".", ",") + "s.";
     }
+    return all.length;
   }
 
   async function loadRanking(retry = true) {
@@ -1724,7 +1805,7 @@ $("manage-main-slot").appendChild($("manage-confirm"));
       let offset = 0;
       while (true) {
         const params = new URLSearchParams({
-          select: "id,ninja,jutsu,modo,tempo_ms,created_at",
+          select: "id,ninja,jutsu,modo,tempo_ms,created_at,sequencia",
           jutsu: "eq." + name,
           modo: "eq." + modo,
           order: "tempo_ms.asc,created_at.asc,id.asc",
@@ -1737,18 +1818,20 @@ $("manage-main-slot").appendChild($("manage-confirm"));
         page.forEach(row => {
           if (row && typeof row.ninja === "string" && typeof row.tempo_ms === "number") rows.push(row);
         });
-        const unique = new Set(rows.map(row => row.ninja.normalize("NFC").toLocaleLowerCase("pt-BR")));
-        if (page.length < 1000) break;
+        if (page.length < 1000 || offset >= 20000) break;
         offset += page.length;
-        if (unique.size >= 20) break;
       }
       rankRows = rows;
-      renderRanking();
-      $("rank-status").textContent = rows.length ? "" : "Ninguém marcou tempo aqui ainda.";
-      $("rank-status").hidden = rows.length > 0;
+      fillRankVersions();
+      const shown = renderRanking();
+      $("rank-status").textContent = shown ? "" : (rows.length
+        ? "Ninguém marcou tempo nessa versão ainda. Olha as outras versões acima."
+        : "Ninguém marcou tempo aqui ainda.");
+      $("rank-status").hidden = shown > 0;
     } catch (_) {
       if (requestId !== rankRequestId) return;
       rankRows = [];
+      fillRankVersions();
       renderRanking();
       $("rank-status").textContent = navigator.onLine
         ? "Não deu pra carregar o ranking. Tenta atualizar daqui a pouco."
@@ -1785,6 +1868,7 @@ $("manage-main-slot").appendChild($("manage-confirm"));
       rankMode = mode === "combo" ? "combo" : data.mouseMode ? "mouse" : "livre";
       const selected = mode === "combo" ? activeCombo() : current;
       rankName = selected ? selected.name : "";
+      rankVersion = null;
     }
     view = "ranking";
     closeAsk();
@@ -1802,13 +1886,24 @@ $("manage-main-slot").appendChild($("manage-confirm"));
     const previous = rankMode;
     rankMode = ["livre", "combo", "mouse"].includes($("rank-mode").value) ? $("rank-mode").value : "livre";
     if ((previous === "combo") !== (rankMode === "combo")) rankName = "";
+    rankVersion = null;
     fillRankChoices();
     loadRanking(false);
     loadOtherRankNames();
   });
   $("rank-jutsu").addEventListener("change", () => {
     rankName = $("rank-jutsu").value;
+    rankVersion = null;
     loadRanking(false);
+  });
+  $("rank-version").addEventListener("change", () => {
+    rankVersion = $("rank-version").value || null;
+    fillRankVersions();
+    const shown = renderRanking();
+    if (rankRows.length) {
+      $("rank-status").textContent = shown ? "" : "Ninguém marcou tempo nessa versão ainda. Olha as outras versões acima.";
+      $("rank-status").hidden = shown > 0;
+    }
   });
   $("rank-refresh").addEventListener("click", () => {
     fillRankChoices();
