@@ -81,6 +81,14 @@
             <button id="again" class="button primary" type="button" hidden>De novo</button>
           </div>
 
+          <div id="mouse-status" class="mouse-status" hidden>
+            <strong id="mouse-message">Segure o botão</strong>
+            <div class="mouse-times">
+              <span>Tempo dos selos <b id="mouse-seals">--</b></span>
+              <span>Soltou em <b id="mouse-release">--</b></span>
+            </div>
+          </div>
+
           <div class="timers">
             <div><span id="timer-label">Tempo</span><strong id="timer">0 <small>ms</small></strong></div>
             <div id="combo-timer-box" hidden><span>Total do combo</span><strong id="combo-timer">0 <small>ms</small></strong></div>
@@ -89,6 +97,13 @@
 
           <div class="trainer-bottom">
             <label class="toggle"><input id="memory" type="checkbox"><span>Só de memória</span></label>
+            <label class="toggle"><input id="mouse-mode" type="checkbox"><span>Modo mouse</span></label>
+            <label class="toggle mouse-choice" id="mouse-choice" hidden for="mouse-button"><span>Botão</span>
+              <select id="mouse-button" aria-label="Botão do mouse">
+                <option value="left">Esquerdo</option>
+                <option value="right">Direito</option>
+              </select>
+            </label>
           </div>
         </section>
 
@@ -117,7 +132,7 @@
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Jutsu</th><th>Melhor</th><th>Média (10)</th><th>Precisão</th></tr>
+                <tr><th>Jutsu</th><th>Melhor</th><th>Média (10)</th><th>Precisão</th><th id="early-heading" hidden>Soltou antes</th></tr>
               </thead>
               <tbody id="stats-body"></tbody>
             </table>

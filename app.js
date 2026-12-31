@@ -45,7 +45,7 @@ const DEFAULT_JUTSUS = [
   }
 
   function emptyJutsu() {
-    return { best: null, recent: [], count: 0, correct: 0, wrong: 0 };
+    return { best: null, recent: [], count: 0, correct: 0, wrong: 0, early: 0 };
   }
   function emptyStats() {
     const jutsus = {};
@@ -64,6 +64,8 @@ const DEFAULT_JUTSUS = [
       selected: defaults(),
       muted: false,
       memory: false,
+      mouseMode: false,
+      mouseButton: "left",
       jutsus: copy(DEFAULT_JUTSUS),
       combos: [copy(DEFAULT_COMBO)],
       activeCombo: DEFAULT_COMBO.id
@@ -98,6 +100,7 @@ const DEFAULT_JUTSUS = [
         if (src) {
           target.correct = num(src.correct) ? src.correct : 0;
           target.wrong = num(src.wrong) ? src.wrong : 0;
+          target.early = num(src.early) ? src.early : 0;
         }
       });
       base.combos.forEach(c => {
@@ -114,6 +117,8 @@ const DEFAULT_JUTSUS = [
       }
       base.muted = saved.muted === true;
       base.memory = saved.memory === true;
+      base.mouseMode = saved.mouseMode === true;
+      base.mouseButton = saved.mouseButton === "right" ? "right" : "left";
     } catch (_) {
     }
     return base;
@@ -136,6 +141,11 @@ const DEFAULT_JUTSUS = [
   let comboErrors = 0;
   let comboSteps = [];
   let errorKey = null;
+  let holding = false;
+  let holdFailed = false;
+  let holdStart = null;
+  let sealsDone = false;
+  let releaseTime = null;
   let audio = null;
 
   function save() {
@@ -215,6 +225,11 @@ const DEFAULT_JUTSUS = [
     startedAt = null;
     shownTime = 0;
     errorKey = null;
+    holding = false;
+    holdFailed = false;
+    holdStart = null;
+    sealsDone = false;
+    releaseTime = null;
     phase = jutsu ? "typing" : "empty";
     if (!jutsu) feedback(mode === "combo" ? "Monta um combo em Meus combos." : "Marca um jutsu pra começar.");
     else feedback(mode === "combo" && comboIndex > 0 ? "Próximo." : "Bora.");
@@ -254,6 +269,9 @@ const DEFAULT_JUTSUS = [
       startedAt = null;
       shownTime = 0;
       errorKey = null;
+      sealsDone = false;
+      holdStart = null;
+      releaseTime = null;
       phase = "typing";
       feedback("Vai de novo.", "bad");
       render();
@@ -262,6 +280,10 @@ const DEFAULT_JUTSUS = [
 
   function handleKey(key) {
     if (phase === "empty" || phase === "combo-done") return;
+    if (data.mouseMode && (!holding || holdFailed)) {
+      showMouseWarning();
+      return;
+    }
     if (phase === "success" || phase === "error") advance();
     if (!current || phase !== "typing") return;
 
@@ -273,7 +295,11 @@ const DEFAULT_JUTSUS = [
     if (key === current.keys[position]) {
       stats.correct += 1;
       position += 1;
-      if (position === current.keys.length) {
+      if (position === current.keys.length && data.mouseMode) {
+        shownTime = Math.round(now - startedAt);
+        sealsDone = true;
+        feedback("Pronto, solta o botão.", "good");
+      } else if (position === current.keys.length) {
         shownTime = Math.round(now - startedAt);
         const newBest = stats.best === null || shownTime < stats.best;
         record(stats, shownTime);
@@ -304,6 +330,7 @@ const DEFAULT_JUTSUS = [
       }
     } else {
       stats.wrong += 1;
+      if (data.mouseMode) holdFailed = true;
       data.stats.streak = 0;
       if (mode === "combo") comboErrors += 1;
       errorKey = key;
@@ -387,11 +414,225 @@ const DEFAULT_JUTSUS = [
     renderKeys();
     renderCombo();
     renderStats();
+    renderMouse();
     renderTimers();
   }
 
+  let lastCastSeals = null;
+  let lastCastRelease = null;
+
+
+  function buttonName() {
+    return data.mouseButton === "right" ? "direito" : "esquerdo";
+  }
+  function chosenButton() {
+    return data.mouseButton === "right" ? 2 : 0;
+  }
+  function clearLastCast() {
+    lastCastSeals = null;
+    lastCastRelease = null;
+    $("mouse-seals").textContent = "--";
+    $("mouse-release").textContent = "--";
+  }
+  function showMouseWarning() {
+    if (holdFailed) {
+      feedback("Solta e segura de novo pra repetir.", "bad");
+    } else {
+      feedback("Segure o mouse.", "bad");
+    }
+  }
+  function renderMouse() {
+    const on = data.mouseMode;
+    $("trainer").classList.toggle("mouse-mode", on);
+    $("mouse-mode").checked = on;
+    $("mouse-button").value = data.mouseButton;
+    $("mouse-choice").hidden = !on;
+    $("mouse-status").hidden = !on;
+    $("timer-label").textContent = on ? "Tempo dos selos" : "Tempo";
+    $("mouse-status").classList.toggle("holding", on && holding && !holdFailed);
+    if (!on) return;
+    let message;
+    if (phase === "empty") message = mode === "combo" ? "Nenhum combo" : "Marca um jutsu";
+    else if (phase === "combo-done") message = "Combo fechado";
+    else if (holdFailed) message = "Solta o botão e tenta de novo";
+    else if (holding && sealsDone) message = "Agora solta o botão";
+    else if (holding) message = "Segurando o botão " + buttonName() + ". Digita os selos";
+    else message = "Segure o botão " + buttonName() + " aqui no treino";
+    $("mouse-message").textContent = message;
+
+    if (holding || (phase === "error" && holdStart !== null)) {
+      $("mouse-seals").textContent = sealsDone ? ms(shownTime) : "--";
+    } else if (phase === "success" || phase === "combo-done" || holdStart === null) {
+      $("mouse-seals").textContent = lastCastSeals === null ? "--" : ms(lastCastSeals);
+    }
+  }
+
+  function castMouse(now) {
+    holding = false;
+    releaseTime = Math.round(now - holdStart);
+    const stats = data.stats.jutsus[current.id];
+    const newBest = stats.best === null || shownTime < stats.best;
+    record(stats, shownTime);
+    data.stats.streak += 1;
+    data.stats.bestStreak = Math.max(data.stats.bestStreak, data.stats.streak);
+    $("last-time").textContent = ms(releaseTime);
+    beep(true);
+
+    if (mode === "combo") {
+      comboSteps[comboIndex] = releaseTime;
+      if (comboIndex === comboStepsList().length - 1) {
+        comboTime = Math.round(now - comboStart);
+        record(data.stats.combos[data.activeCombo], comboTime);
+        phase = "combo-done";
+        feedback("Fechou em " + ms(comboTime) + ". Enter pra repetir.", "good");
+      } else {
+        phase = "success";
+        feedback("Lançou. Agora: " + byId(comboStepsList()[comboIndex + 1]).name + ".", "good");
+        transition = setTimeout(advance, 550);
+      }
+    } else {
+      phase = "success";
+      feedback((newBest ? "Novo recorde: " : "Lançou: ") + ms(releaseTime) + ".", "good");
+      transition = setTimeout(advance, 1000);
+    }
+    $("mouse-seals").textContent = ms(shownTime);
+    lastCastSeals = shownTime;
+    lastCastRelease = releaseTime;
+    save();
+    render();
+  }
+
+
+  function cancelHold() {
+    if (!holding) return;
+    holding = false;
+    holdFailed = false;
+    if (phase === "typing") {
+      clearTransition();
+      position = 0;
+      startedAt = null;
+      shownTime = 0;
+      holdStart = null;
+      sealsDone = false;
+      releaseTime = null;
+      feedback("Tentativa cancelada. Segura de novo.");
+    }
+    render();
+  }
+
+  $("trainer").addEventListener("contextmenu", event => {
+    if (data.mouseMode) event.preventDefault();
+  });
+  $("trainer").addEventListener("dragstart", event => {
+    if (data.mouseMode) event.preventDefault();
+  });
+  $("trainer").addEventListener("mousedown", event => {
+    if (!data.mouseMode || view !== "train" || $("share-dialog").open) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("button, input, select, label")) return;
+    event.preventDefault();
+    releaseFocus();
+    const selection = window.getSelection();
+    if (selection) selection.removeAllRanges();
+
+    if (event.button !== chosenButton()) return;
+    if (phase === "empty" || phase === "combo-done") return;
+    if (holding) return;
+    if (phase === "success" || phase === "error") advance();
+    if (!current || phase !== "typing") return;
+
+    holding = true;
+    holdFailed = false;
+    sealsDone = false;
+    holdStart = performance.now();
+    startedAt = null;
+    shownTime = 0;
+    releaseTime = null;
+    position = 0;
+    if (mode === "combo" && comboStart === null) comboStart = holdStart;
+    feedback("Continua segurando e digita os selos.");
+    render();
+  });
+
+  window.addEventListener("mouseup", event => {
+    if (!holding || !data.mouseMode || event.button !== chosenButton()) return;
+    if (holdFailed) {
+      holding = false;
+      holdFailed = false;
+      render();
+      return;
+    }
+    const now = performance.now();
+    if (phase === "typing" && sealsDone) {
+      castMouse(now);
+      return;
+    }
+    holding = false;
+    if (phase !== "typing" || !current) {
+      render();
+      return;
+    }
+    const stats = data.stats.jutsus[current.id];
+    stats.early += 1;
+    data.stats.streak = 0;
+    if (mode === "combo") comboErrors += 1;
+    releaseTime = Math.round(now - holdStart);
+    shownTime = startedAt === null ? 0 : Math.round(now - startedAt);
+    visualErrorIndex = position;
+    errorKey = current.keys[position];
+    if (data.memory) errorKey = "?";
+    phase = "error";
+    position = 0;
+    feedback("Soltou antes de terminar.", "bad");
+    beep(false);
+    clearTransition();
+    transition = setTimeout(advance, 900);
+    save();
+    render();
+  });
+
+  window.addEventListener("blur", cancelHold);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelHold();
+  });
+  window.addEventListener("mousemove", event => {
+    if (!holding) return;
+    const mask = chosenButton() === 2 ? 2 : 1;
+    if ((event.buttons & mask) === 0) cancelHold();
+  });
+  document.addEventListener("selectstart", event => {
+    if (!data.mouseMode) return;
+    if (holding || (event.target instanceof Element && event.target.closest("#trainer .prompt"))) {
+      event.preventDefault();
+    }
+  });
+
+  $("mouse-mode").addEventListener("change", () => {
+    data.mouseMode = $("mouse-mode").checked;
+    lastCastSeals = null;
+    lastCastRelease = null;
+    clearLastCast();
+    save();
+    restart();
+    $("mouse-mode").blur();
+  });
+  $("mouse-button").addEventListener("change", () => {
+    data.mouseButton = $("mouse-button").value === "right" ? "right" : "left";
+    save();
+    restart();
+    $("mouse-button").blur();
+  });
+
+
   function renderTimers() {
     const now = performance.now();
+    if (data.mouseMode) {
+      const liveRelease = holding && !holdFailed && holdStart !== null && phase === "typing"
+        ? now - holdStart
+        : releaseTime !== null ? releaseTime
+        : holding ? null : lastCastRelease;
+      $("mouse-release").textContent = liveRelease === null ? "--" : ms(liveRelease);
+    }
     const running = phase === "typing" && startedAt !== null;
     setTimer("timer", running ? now - startedAt : shownTime);
     if (mode === "combo") {
@@ -429,7 +670,9 @@ const DEFAULT_JUTSUS = [
   }
 
   function renderStats() {
-    let correct = 0, wrong = 0, completed = 0;
+    let correct = 0, wrong = 0, completed = 0, early = 0;
+    let showEarly = data.mouseMode || JUTSUS.some(j => data.stats.jutsus[j.id].early > 0);
+    $("early-heading").hidden = !showEarly;
     const body = $("stats-body");
     body.replaceChildren();
     JUTSUS.forEach((j) => {
@@ -437,16 +680,17 @@ const DEFAULT_JUTSUS = [
       correct += s.correct;
       wrong += s.wrong;
       completed += s.count;
+      early += s.early;
       const tr = document.createElement("tr");
       if (current && current.id === j.id) tr.className = "current";
-      [j.name, ms(s.best), ms(avg(s.recent)), pct(s.correct, s.wrong)].forEach((value) => {
+      [j.name, ms(s.best), ms(avg(s.recent)), pct(s.correct, s.wrong + s.early), ...(showEarly ? [String(s.early)] : [])].forEach((value) => {
         const td = document.createElement("td");
         td.textContent = value;
         tr.appendChild(td);
       });
       body.appendChild(tr);
     });
-    $("accuracy").textContent = pct(correct, wrong);
+    $("accuracy").textContent = pct(correct, wrong + early);
     $("streak").textContent = String(data.stats.streak);
     $("best-streak").textContent = String(data.stats.bestStreak);
     $("completed").textContent = String(completed);
@@ -532,6 +776,17 @@ const DEFAULT_JUTSUS = [
 
     if (phase === "empty" || phase === "combo-done") return;
 
+    if (data.mouseMode) {
+      event.preventDefault();
+      if (!holding || holdFailed) {
+        showMouseWarning();
+        return;
+      }
+      if (sealsDone) {
+        feedback("Solta o botão pra lançar.", "good");
+        return;
+      }
+    }
     if (phase === "success" || phase === "error") advance();
     const key = normalizeKey(event) || event.key.toUpperCase();
     if (current && key !== current.keys[position]) visualErrorIndex = position;
@@ -582,6 +837,7 @@ const DEFAULT_JUTSUS = [
     save();
     $("reset-confirm").hidden = true;
     $("last-time").textContent = "--";
+    clearLastCast();
     restart();
   });
 
@@ -594,7 +850,7 @@ const DEFAULT_JUTSUS = [
   });
 
   function loop() {
-    if ((phase === "typing" && startedAt !== null) || (mode === "combo" && comboStart !== null && phase !== "combo-done")) {
+    if ((phase === "typing" && (startedAt !== null || holding)) || (mode === "combo" && comboStart !== null && phase !== "combo-done")) {
       renderTimers();
     }
     requestAnimationFrame(loop);
@@ -1184,6 +1440,7 @@ const DEFAULT_JUTSUS = [
     $("export-text").value = encode(exportObject());
   }
   function openShare() {
+    cancelHold();
     updateShare();
     status("share-status", "");
     $("import-text").value = "";

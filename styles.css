@@ -440,3 +440,27 @@ input:focus, select:focus, textarea:focus { box-shadow: none; }
  .summary .stat:nth-child(-n+2) { border-bottom: 1px solid rgba(0,229,255,.16); }
  .prompt { min-height: 270px; }
 }
+
+.trainer-bottom { flex-wrap: wrap; gap: 12px 24px; }
+.mouse-choice select { width: auto; padding: 5px 9px; font-size: 14px; }
+.trainer.mouse-mode .prompt,
+.trainer.mouse-mode .mouse-status,
+.trainer.mouse-mode .timers {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.trainer.mouse-mode .prompt { cursor: crosshair; }
+.mouse-status {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px 18px;
+  margin-bottom: 14px; padding: 12px 14px;
+  border: 1px dashed rgba(0,229,255,.45);
+  background: #0c1422;
+}
+.mouse-status > strong { font-size: 17px; color: var(--sand); }
+.mouse-status.holding { border-style: solid; border-color: var(--sand); background: #0d2635; }
+.mouse-times { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 14px; }
+.mouse-times b { margin-left: 5px; color: #fff; font-family: var(--mono); font-weight: 500; }
+@media (max-width: 600px) {
+ .mouse-status { align-items: flex-start; flex-direction: column; }
+}
