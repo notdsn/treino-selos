@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>Treino de Selos - Naruto World Evolution</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Treino de Selos</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -13,9 +16,9 @@
   <div class="app">
     <header class="top">
       <div class="brand">
-        <div class="mark" aria-hidden="true">S</div>
+        
         <div>
-          <p class="eyebrow">Naruto World Evolution</p>
+          
           <h1>Treino de Selos</h1>
         </div>
       </div>
@@ -33,32 +36,32 @@
     <main class="layout" id="training-layout">
       <aside class="panel sidebar">
         <section id="selection">
-          <h2>Escolha os jutsus</h2>
-          <p class="muted small">Marque os que você quer treinar.</p>
+          <h2>Jutsus</h2>
+          
           <fieldset id="group-doton">
             <legend>Doton</legend>
             <div id="list-doton" class="choices"></div>
           </fieldset>
           <fieldset id="group-other"><legend>Outros</legend><div id="list-other" class="choices"></div></fieldset>
-<fieldset id="group-custom" hidden><legend>Criados por você</legend><div id="list-custom" class="choices"></div></fieldset>
+<fieldset id="group-custom" hidden><legend>Meus</legend><div id="list-custom" class="choices"></div></fieldset>
           <div class="side-actions">
             <button id="select-doton" class="button small-button" type="button">Só Doton</button>
             <button id="select-all" class="button small-button" type="button">Todos</button>
           </div>
-<div class="side-actions"><button id="goto-jutsus" class="button small-button" type="button">Criar ou editar jutsus</button></div>
+<div class="side-actions"><button id="goto-jutsus" class="button small-button" type="button">Editar jutsus</button></div>
         </section>
 
         <section id="combo-info" hidden>
-          <label class="field" for="combo-select">Escolha o combo<select id="combo-select"></select></label>
+          <label class="field" for="combo-select">Combo<select id="combo-select"></select></label>
 <h2 id="combo-title" class="combo-title">Combo de Doton</h2>
-<p class="muted small">Faça os jutsus nesta ordem. O próximo aparece sozinho.</p>
+
           <ol id="combo-list" class="combo-list"></ol>
           <div class="combo-stats">
             <div><span>Melhor combo</span><strong id="combo-best">--</strong></div>
-            <div><span>Média dos últimos 10</span><strong id="combo-avg">--</strong></div>
+            <div><span>Média (10)</span><strong id="combo-avg">--</strong></div>
           </div>
-          <p class="muted small">Se errar, só o jutsu atual recomeça. O tempo do combo continua contando.</p>
-<div class="side-actions"><button id="goto-combos" class="button small-button" type="button">Criar ou editar combos</button></div>
+          <p class="muted small">Errou, repete só o jutsu.</p>
+<div class="side-actions"><button id="goto-combos" class="button small-button" type="button">Editar combos</button></div>
         </section>
       </aside>
 
@@ -70,42 +73,42 @@
           </div>
 
           <div class="prompt">
-            <p class="muted" id="prompt-label">Digite os selos de</p>
+            <p class="muted" id="prompt-label">Jutsu</p>
             <h2 id="jutsu-name">Iwakai</h2>
             <p id="jutsu-alias" class="alias"></p>
             <div id="keys" class="keys" aria-label="Selos"></div>
-            <p id="feedback" class="feedback" role="status" aria-live="polite">Comece pela primeira tecla.</p>
-            <button id="again" class="button primary" type="button" hidden>Treinar combo de novo</button>
+            <p id="feedback" class="feedback" role="status" aria-live="polite">Bora.</p>
+            <button id="again" class="button primary" type="button" hidden>De novo</button>
           </div>
 
           <div class="timers">
-            <div><span id="timer-label">Tempo deste jutsu</span><strong id="timer">0 <small>ms</small></strong></div>
-            <div id="combo-timer-box" hidden><span>Tempo total do combo</span><strong id="combo-timer">0 <small>ms</small></strong></div>
-            <div><span>Último jutsu concluído</span><strong id="last-time">--</strong></div>
+            <div><span id="timer-label">Tempo</span><strong id="timer">0 <small>ms</small></strong></div>
+            <div id="combo-timer-box" hidden><span>Total do combo</span><strong id="combo-timer">0 <small>ms</small></strong></div>
+            <div><span>Último tempo</span><strong id="last-time">--</strong></div>
           </div>
 
           <div class="trainer-bottom">
-            <label class="toggle"><input id="memory" type="checkbox"><span>Esconder os selos (treinar de memória)</span></label>
+            <label class="toggle"><input id="memory" type="checkbox"><span>Só de memória</span></label>
           </div>
         </section>
 
         <section class="summary" aria-label="Resumo">
           <div class="panel stat"><span>Precisão</span><strong id="accuracy">--</strong></div>
-          <div class="panel stat"><span>Sequência sem errar</span><strong id="streak">0</strong></div>
+          <div class="panel stat"><span>Sequência</span><strong id="streak">0</strong></div>
           <div class="panel stat"><span>Melhor sequência</span><strong id="best-streak">0</strong></div>
-          <div class="panel stat"><span>Jutsus concluídos</span><strong id="completed">0</strong></div>
+          <div class="panel stat"><span>Feitos</span><strong id="completed">0</strong></div>
         </section>
 
         <section class="panel results">
           <div class="results-head">
             <div>
-              <h2>Seus resultados</h2>
-              <p class="muted small" id="save-note">Ficam salvos neste navegador.</p>
+              <h2>Resultados</h2>
+              <p class="muted small" id="save-note">Salvo neste navegador.</p>
             </div>
-            <button id="reset" class="button small-button danger" type="button">Zerar resultados</button>
+            <button id="reset" class="button small-button danger" type="button">Zerar</button>
           </div>
           <div id="reset-confirm" class="confirm" hidden>
-            <span>Apagar todos os tempos e acertos salvos?</span>
+            <span>Zerar todos os resultados?</span>
             <div>
               <button id="reset-yes" class="button small-button danger" type="button">Sim, apagar</button>
               <button id="reset-no" class="button small-button" type="button">Cancelar</button>
@@ -114,12 +117,12 @@
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Jutsu</th><th>Melhor tempo</th><th>Média dos últimos 10</th><th>Precisão</th></tr>
+                <tr><th>Jutsu</th><th>Melhor</th><th>Média (10)</th><th>Precisão</th></tr>
               </thead>
               <tbody id="stats-body"></tbody>
             </table>
           </div>
-          <p class="muted small note">O tempo conta da primeira até a última tecla. Jutsus de uma tecla ficam com 0 ms.</p>
+          <p class="muted small note">Tempo da primeira à última tecla.</p>
         </section>
       </div>
     </main>
@@ -131,22 +134,22 @@
         <section class="panel editor">
           <h2 id="jutsu-form-title">Novo jutsu</h2>
           <form id="jutsu-form" class="editor-form">
-            <label class="field" for="jutsu-name-input">Nome do jutsu
+            <label class="field" for="jutsu-name-input">Nome
               <input id="jutsu-name-input" type="text" maxlength="60" placeholder="Ex.: Shinra Tensei" autocomplete="off" required>
             </label>
-            <label class="field" for="jutsu-keys">Teclas do jutsu
+            <label class="field" for="jutsu-keys">Teclas
               <input id="jutsu-keys" type="text" maxlength="150" placeholder="Ex.: Q D Q D" autocomplete="off" spellcheck="false" required>
             </label>
-            <p class="muted small">Digite letras e números, separando com espaço ou juntos. Exemplo: Q D 2 F.</p>
+            <p class="muted small">Letras e números. Ex.: Q D 2 F</p>
             <div class="field">
-              <span id="capture-label">Ou clique abaixo e aperte as teclas</span>
+              <span id="capture-label">Ou aperte as teclas</span>
               <div id="capture" class="capture" tabindex="0" role="button" aria-labelledby="capture-label capture-keys">
-                <span id="capture-keys">Clique aqui e aperte as teclas</span>
+                <span id="capture-keys">Clica aqui e aperta</span>
               </div>
             </div>
             <div class="capture-bottom">
-              <span class="muted small">Backspace apaga a última tecla.</span>
-              <button id="capture-clear" class="button small-button" type="button">Limpar teclas</button>
+              <span class="muted small">Backspace volta uma tecla.</span>
+              <button id="capture-clear" class="button small-button" type="button">Limpar</button>
             </div>
             <p id="jutsu-status" class="form-status" role="status" aria-live="polite"></p>
             <div class="manage-actions">
@@ -157,7 +160,7 @@
         </section>
         <section class="panel">
           <div class="results-head">
-            <div><h2>Meus jutsus</h2><p class="muted small">Estes são os jutsus disponíveis para treinar.</p></div>
+            <div><h2>Meus jutsus</h2><p class="muted small"/p></div>
             <button id="restore-jutsus" class="button small-button" type="button">Restaurar padrão</button>
           </div>
           <div id="manage-jutsus-list" class="manage-list"></div>
@@ -168,15 +171,15 @@
         <section class="panel editor">
           <h2 id="combo-form-title">Novo combo</h2>
           <form id="combo-form" class="editor-form">
-            <label class="field" for="combo-name-input">Nome do combo
+            <label class="field" for="combo-name-input">Nome
               <input id="combo-name-input" type="text" maxlength="60" placeholder="Ex.: Combo principal" autocomplete="off" required>
             </label>
             <label class="field" for="combo-jutsu">Jutsu
               <select id="combo-jutsu"></select>
             </label>
-            <div><button id="combo-add" class="button small-button" type="button">Adicionar ao combo</button></div>
+            <div><button id="combo-add" class="button small-button" type="button">Colocar no combo</button></div>
             <ol id="combo-draft" class="draft-list"></ol>
-            <p id="combo-draft-empty" class="muted small">Adicione os jutsus na ordem em que quer treinar.</p>
+            <p id="combo-draft-empty" class="muted small">Coloca os jutsus na ordem.</p>
             <p id="combo-status" class="form-status" role="status" aria-live="polite"></p>
             <div class="manage-actions">
               <button id="combo-save" class="button primary" type="submit">Adicionar combo</button>
@@ -186,7 +189,7 @@
         </section>
         <section class="panel">
           <div class="results-head">
-            <div><h2>Meus combos</h2><p class="muted small">Escolha qual combo você quer treinar no Modo Combo.</p></div>
+            <div><h2>Meus combos</h2><p class="muted small"/p></div>
             <button id="restore-combo" class="button small-button" type="button">Restaurar combo padrão</button>
           </div>
           <div id="manage-combos-list" class="manage-list"></div>
@@ -206,14 +209,14 @@
       <div class="results-head">
         <div>
           <h2 id="share-title">Exportar e importar</h2>
-          <p class="muted small">Compartilhe seus jutsus e combos com seus amigos. Os seus tempos não são enviados.</p>
+          <p class="muted small">Só jutsus e combos, sem os tempos.</p>
         </div>
         <button id="share-close" class="button small-button" type="button">Fechar</button>
       </div>
       <div class="share-grid">
         <section>
           <h3>Exportar</h3>
-          <label class="field" for="export-text">Código para compartilhar
+          <label class="field" for="export-text">Código
             <textarea id="export-text" rows="6" readonly spellcheck="false"></textarea>
           </label>
           <div class="manage-actions">
@@ -223,13 +226,13 @@
         </section>
         <section>
           <h3>Importar</h3>
-          <label class="field" for="import-text">Cole o código ou o conteúdo JSON
+          <label class="field" for="import-text">Cola o código ou JSON
             <textarea id="import-text" rows="6" spellcheck="false" placeholder="Cole aqui"></textarea>
           </label>
-          <label class="field file-field" for="import-file">Ou escolha um arquivo JSON
+          <label class="field file-field" for="import-file">Arquivo JSON
             <input id="import-file" type="file" accept=".json,application/json">
           </label>
-          <button id="import-button" class="button primary small-button" type="button">Importar texto</button>
+          <button id="import-button" class="button primary small-button" type="button">Importar</button>
         </section>
       </div>
       <p id="share-status" class="form-status" role="status" aria-live="polite"></p>

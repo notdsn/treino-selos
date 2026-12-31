@@ -12,7 +12,8 @@ const DEFAULT_JUTSUS = [
     { id: "nunoshibari", name: "Fuuinjutsu Nunoshibari", alias: "", keys: ["Q", "D"], doton: false }
   ];
   const DEFAULT_COMBO = { id: "combo-doton", name: "Combo de Doton", steps: ["dorojigoku", "doryuudan", "dochuubaku"] };
-  const STORE = "treino-selos-nwe-v1";
+  const STORE = "treino-selos-v1";
+  const OLD_STORE = "treino-selos-nwe-v1";
   const $ = (id) => document.getElementById(id);
   const copy = (value) => JSON.parse(JSON.stringify(value));
   let JUTSUS = copy(DEFAULT_JUTSUS);
@@ -68,11 +69,11 @@ const DEFAULT_JUTSUS = [
       activeCombo: DEFAULT_COMBO.id
     };
     try {
-      const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      const saved = JSON.parse((localStorage.getItem(STORE) ?? localStorage.getItem(OLD_STORE)) || "null");
       if (!saved || typeof saved !== "object") return base;
       if (saved.version === 2) {
         const setup = validateSetup({
-          app: "treino-selos-nwe", version: 1,
+          app: "treino-selos", version: 1,
           jutsus: saved.jutsus, combos: saved.combos,
           selected: saved.selected, activeCombo: saved.activeCombo
         });
@@ -114,7 +115,6 @@ const DEFAULT_JUTSUS = [
       base.muted = saved.muted === true;
       base.memory = saved.memory === true;
     } catch (_) {
-      // Sem acesso ao armazenamento: o treino continua funcionando.
     }
     return base;
   }
@@ -128,7 +128,7 @@ const DEFAULT_JUTSUS = [
   let position = 0;
   let startedAt = null;
   let shownTime = 0;
-  let phase = "typing"; // typing, error, success, combo-done, empty
+  let phase = "typing";
   let transition = null;
   let comboIndex = 0;
   let comboStart = null;
@@ -141,8 +141,9 @@ const DEFAULT_JUTSUS = [
   function save() {
     try {
       localStorage.setItem(STORE, JSON.stringify(data));
+      localStorage.removeItem(OLD_STORE);
     } catch (_) {
-      $("save-note").textContent = "Este navegador não deixou salvar. Os resultados valem só enquanto a página estiver aberta.";
+      $("save-note").textContent = "Não deu pra salvar aqui. Fecha a página e perde os resultados.";
     }
   }
 
@@ -172,7 +173,6 @@ const DEFAULT_JUTSUS = [
       osc.start(now);
       osc.stop(now + 0.16);
     } catch (_) {
-      // O som é opcional.
     }
   }
 
@@ -216,8 +216,8 @@ const DEFAULT_JUTSUS = [
     shownTime = 0;
     errorKey = null;
     phase = jutsu ? "typing" : "empty";
-    if (!jutsu) feedback(mode === "combo" ? "Crie um combo em Meus combos ou edite um combo vazio." : "Marque pelo menos um jutsu para começar.");
-    else feedback(mode === "combo" && comboIndex > 0 ? "Próximo. Continue com a primeira tecla." : "Comece pela primeira tecla.");
+    if (!jutsu) feedback(mode === "combo" ? "Monta um combo em Meus combos." : "Marca um jutsu pra começar.");
+    else feedback(mode === "combo" && comboIndex > 0 ? "Próximo." : "Bora.");
     render();
   }
 
@@ -255,14 +255,13 @@ const DEFAULT_JUTSUS = [
       shownTime = 0;
       errorKey = null;
       phase = "typing";
-      feedback("Tente de novo, começando pela primeira tecla.", "bad");
+      feedback("Vai de novo.", "bad");
       render();
     }
   }
 
   function handleKey(key) {
     if (phase === "empty" || phase === "combo-done") return;
-    // Uma tecla rápida durante o destaque já vale para a próxima tentativa.
     if (phase === "success" || phase === "error") advance();
     if (!current || phase !== "typing") return;
 
@@ -289,19 +288,19 @@ const DEFAULT_JUTSUS = [
             comboTime = Math.round(now - comboStart);
             record(data.stats.combos[data.activeCombo], comboTime);
             phase = "combo-done";
-            feedback("Combo concluído em " + ms(comboTime) + ". Aperte Enter para treinar de novo.", "good");
+            feedback("Fechou em " + ms(comboTime) + ". Enter pra repetir.", "good");
           } else {
             phase = "success";
-            feedback("Certo, " + ms(shownTime) + ". Próximo: " + byId(comboStepsList()[comboIndex + 1]).name + ".", "good");
+            feedback("Certo, " + ms(shownTime) + ". Agora: " + byId(comboStepsList()[comboIndex + 1]).name + ".", "good");
             transition = setTimeout(advance, 350);
           }
         } else {
           phase = "success";
-          feedback((newBest ? "Novo melhor tempo: " : "Certo: ") + ms(shownTime) + ".", "good");
+          feedback((newBest ? "Novo recorde: " : "Certo: ") + ms(shownTime) + ".", "good");
           transition = setTimeout(advance, 700);
         }
       } else {
-        feedback("Certo, continue.", "good");
+        feedback("Continua.", "good");
       }
     } else {
       stats.wrong += 1;
@@ -310,7 +309,7 @@ const DEFAULT_JUTSUS = [
       errorKey = key;
       phase = "error";
       shownTime = Math.round(now - startedAt);
-      feedback("Você apertou " + key + ". Recomece este jutsu pela primeira tecla.", "bad");
+      feedback("Errou: " + key + ". Vai de novo.", "bad");
       beep(false);
       position = 0;
       transition = setTimeout(advance, 550);
@@ -319,7 +318,6 @@ const DEFAULT_JUTSUS = [
     render();
   }
 
-  // Guarda a posição do erro apenas para mostrar a tecla vermelha.
   let visualErrorIndex = 0;
 
   function renderKeys() {
@@ -384,9 +382,8 @@ const DEFAULT_JUTSUS = [
       $("jutsu-alias").textContent = "";
       $("context").textContent = mode === "combo" ? "Modo Combo" : "Treino Livre";
     }
-    $("prompt-label").textContent = phase === "combo-done" ? "Combo concluído" : "Digite os selos de";
+    $("prompt-label").textContent = phase === "combo-done" ? "Fechou" : "Jutsu";
 
-    // O destaque do erro usa a posição guardada antes de zerar.
     renderKeys();
     renderCombo();
     renderStats();
@@ -535,7 +532,6 @@ const DEFAULT_JUTSUS = [
 
     if (phase === "empty" || phase === "combo-done") return;
 
-    // Antes de qualquer avanço, e depois dele, guarda onde aconteceu um possível erro.
     if (phase === "success" || phase === "error") advance();
     const key = normalizeKey(event) || event.key.toUpperCase();
     if (current && key !== current.keys[position]) visualErrorIndex = position;
@@ -589,7 +585,6 @@ const DEFAULT_JUTSUS = [
     restart();
   });
 
-  // Depois de clicar, o teclado volta direto para o treino.
   document.addEventListener("click", (event) => {
     if (event.detail === 0 || view !== "train" || $("share-dialog").open) return;
     const target = event.target;
@@ -606,7 +601,6 @@ const DEFAULT_JUTSUS = [
   }
 
 
-  // Meus jutsus, meus combos e compartilhamento.
   let editingJutsu = null;
   let editingCombo = null;
   let comboDraft = [];
@@ -644,10 +638,10 @@ const DEFAULT_JUTSUS = [
   function parseKeys(text) {
     const upper = text.toUpperCase().trim();
     if (!upper) return { error: "Informe pelo menos uma tecla." };
-    if (!/^[A-Z0-9\s,+-]+$/.test(upper)) return { error: "Use somente letras de A a Z e números de 0 a 9." };
+    if (!/^[A-Z0-9\s,+-]+$/.test(upper)) return { error: "Use somente letras ou números." };
     const keys = upper.replace(/[\s,+-]/g, "").split("").filter(Boolean);
     if (!keys.length) return { error: "Informe pelo menos uma tecla." };
-    if (keys.length > 30) return { error: "Use no máximo 30 teclas por jutsu." };
+    if (keys.length > 30) return { error: "Máximo de 30 teclas." };
     return { keys };
   }
   function same(a, b) {
@@ -702,7 +696,7 @@ const DEFAULT_JUTSUS = [
   function renderCapture() {
     const parsed = parseKeys($("jutsu-keys").value);
     const keys = parsed.keys || [];
-    $("capture-keys").textContent = keys.length ? keys.join(" ") : "Clique aqui e aperte as teclas";
+    $("capture-keys").textContent = keys.length ? keys.join(" ") : "Clica aqui e aperta";
   }
 
   function resetJutsuForm() {
@@ -719,7 +713,7 @@ const DEFAULT_JUTSUS = [
     $("jutsu-name-input").value = j.name;
     $("jutsu-keys").value = j.keys.join(" ");
     $("jutsu-form-title").textContent = "Editar jutsu";
-    $("jutsu-save").textContent = "Salvar alterações";
+    $("jutsu-save").textContent = "Salvar";
     $("jutsu-cancel").hidden = false;
     status("jutsu-status", "");
     renderCapture();
@@ -752,7 +746,7 @@ const DEFAULT_JUTSUS = [
     if (key || (typeof event.key === "string" && event.key.length === 1)) event.preventDefault();
     if (event.repeat) return;
     if (!key) {
-      if (typeof event.key === "string" && event.key.length === 1) status("jutsu-status", "Use somente letras de A a Z e números de 0 a 9.", true);
+      if (typeof event.key === "string" && event.key.length === 1) status("jutsu-status", "Use somente letras ou números.", true);
       return;
     }
     const existing = $("jutsu-keys").value.trim();
@@ -762,7 +756,7 @@ const DEFAULT_JUTSUS = [
       return;
     }
     if (parsed.keys.length >= 30) {
-      status("jutsu-status", "Use no máximo 30 teclas por jutsu.", true);
+      status("jutsu-status", "Máximo de 30 teclas.", true);
       return;
     }
     $("jutsu-keys").value = [...parsed.keys, key].join(" ");
@@ -784,7 +778,7 @@ const DEFAULT_JUTSUS = [
     const name = cleanName($("jutsu-name-input").value);
     const parsed = parseKeys($("jutsu-keys").value);
     if (!validName(name)) {
-      status("jutsu-status", "Digite um nome de até 60 caracteres, sem emojis.", true);
+      status("jutsu-status", "Coloca um nome de até 60 letras, sem emoji.", true);
       return;
     }
     if (parsed.error) {
@@ -800,7 +794,7 @@ const DEFAULT_JUTSUS = [
       }
       j.name = name;
       j.keys = parsed.keys;
-      message = "Jutsu atualizado.";
+      message = "Jutsu salvo.";
     } else {
       if (JUTSUS.length >= 200) {
         status("jutsu-status", "Limite de 200 jutsus atingido.", true);
@@ -809,7 +803,7 @@ const DEFAULT_JUTSUS = [
       const id = newId("jutsu");
       JUTSUS.push({ id, name, alias: "", keys: parsed.keys, doton: false, custom: true });
       data.selected.push(id);
-      message = "Jutsu adicionado e marcado no Treino Livre.";
+      message = "Jutsu adicionado.";
     }
     resetJutsuForm();
     changed("jutsu-status", message);
@@ -817,8 +811,8 @@ const DEFAULT_JUTSUS = [
 
   function deleteJutsu(j) {
     const used = data.combos.filter(c => c.steps.includes(j.id));
-    let text = 'Apagar o jutsu "' + j.name + '" e os resultados dele?';
-    if (used.length) text += " Ele também será removido dos combos: " + used.map(c => c.name).join(", ") + ".";
+    let text = 'Apagar o jutsu "' + j.name + '" e os tempos dele?';
+    if (used.length) text += " Sai também dos combos: " + used.map(c => c.name).join(", ") + ".";
     ask(text, "Apagar jutsu", () => {
       comboAffected([j.id]);
       data.combos.forEach(c => { c.steps = c.steps.filter(id => id !== j.id); });
@@ -838,7 +832,7 @@ const DEFAULT_JUTSUS = [
   }
 
   $("restore-jutsus").addEventListener("click", () => {
-    ask("Restaurar os 8 jutsus padrão e remover os jutsus que você criou? Os combos terão os jutsus removidos apagados. Os resultados dos jutsus padrão continuam salvos.", "Restaurar padrão", () => {
+    ask("Voltar pros 8 jutsus padrão? Os que você criou vão sumir da lista e dos combos.", "Restaurar padrão", () => {
       const original = copy(DEFAULT_JUTSUS);
       const changedIds = [];
       const union = new Set([...JUTSUS.map(j => j.id), ...original.map(j => j.id)]);
@@ -854,7 +848,7 @@ const DEFAULT_JUTSUS = [
       });
       data.selected = defaults();
       resetJutsuForm();
-      changed("jutsu-status", "Os 8 jutsus padrão foram restaurados.");
+      changed("jutsu-status", "Jutsus padrão de volta.");
     });
   });
 
@@ -909,7 +903,7 @@ const DEFAULT_JUTSUS = [
       return;
     }
     if (comboDraft.length >= 50) {
-      status("combo-status", "Use no máximo 50 jutsus por combo.", true);
+      status("combo-status", "Máximo de 50 jutsus.", true);
       return;
     }
     comboDraft.push(id);
@@ -925,11 +919,11 @@ const DEFAULT_JUTSUS = [
     event.preventDefault();
     const name = cleanName($("combo-name-input").value);
     if (!validName(name)) {
-      status("combo-status", "Digite um nome de até 60 caracteres, sem emojis.", true);
+      status("combo-status", "Coloca um nome de até 60 letras, sem emoji.", true);
       return;
     }
     if (!comboDraft.length || comboDraft.some(id => !byId(id))) {
-      status("combo-status", "Adicione pelo menos um jutsu ao combo.", true);
+      status("combo-status", "Coloca pelo menos um jutsu.", true);
       return;
     }
     const existing = data.combos.find(c => c.id === editingCombo);
@@ -951,7 +945,7 @@ const DEFAULT_JUTSUS = [
   });
 
   $("restore-combo").addEventListener("click", () => {
-    ask("Restaurar o combo padrão de Doton e os três jutsus usados nele (Dorojigoku, Doryuudan e Dochuubaku)? Seus outros combos continuam salvos.", "Restaurar combo", () => {
+    ask("Voltar o combo de Doton e os 3 jutsus dele pro padrão?", "Restaurar combo", () => {
       const def = copy(DEFAULT_COMBO);
       def.steps.forEach(id => {
         const original = copy(DEFAULT_JUTSUS.find(j => j.id === id));
@@ -991,7 +985,7 @@ const DEFAULT_JUTSUS = [
   function renderManage() {
     const list = $("manage-jutsus-list");
     list.replaceChildren();
-    if (!JUTSUS.length) list.appendChild(el("p", "muted", "Nenhum jutsu salvo. Crie um ou restaure o padrão."));
+    if (!JUTSUS.length) list.appendChild(el("p", "muted", "Nenhum jutsu aqui."));
     JUTSUS.forEach(j => {
       const item = el("div", "manage-item" + (editingJutsu === j.id ? " editing" : ""));
       item.dataset.id = j.id;
@@ -1011,14 +1005,14 @@ const DEFAULT_JUTSUS = [
 
     const combos = $("manage-combos-list");
     combos.replaceChildren();
-    if (!data.combos.length) combos.appendChild(el("p", "muted", "Nenhum combo salvo. Crie um ou restaure o combo padrão."));
+    if (!data.combos.length) combos.appendChild(el("p", "muted", "Nenhum combo aqui."));
     data.combos.forEach(c => {
       const item = el("div", "manage-item combo-manage" + (editingCombo === c.id ? " editing" : ""));
       item.dataset.id = c.id;
       const info = el("div", "manage-info");
       info.append(
         el("strong", "", c.name),
-        el("span", "combo-description", c.steps.length ? c.steps.map(id => byId(id).name).join(" > ") : "Combo vazio. Edite para adicionar jutsus.")
+        el("span", "combo-description", c.steps.length ? c.steps.map(id => byId(id).name).join(" > ") : "Combo vazio.")
       );
       const buttons = el("div", "manage-actions");
       const train = action("Treinar", () => {
@@ -1035,7 +1029,7 @@ const DEFAULT_JUTSUS = [
         comboDraft = [...c.steps];
         $("combo-name-input").value = c.name;
         $("combo-form-title").textContent = "Editar combo";
-        $("combo-save").textContent = "Salvar alterações";
+        $("combo-save").textContent = "Salvar";
         $("combo-cancel").hidden = false;
         status("combo-status", "");
         renderManage();
@@ -1070,7 +1064,7 @@ const DEFAULT_JUTSUS = [
 
   function exportObject() {
     return {
-      app: "treino-selos-nwe",
+      app: "treino-selos",
       version: 1,
       jutsus: copy(JUTSUS),
       combos: copy(data.combos),
@@ -1087,9 +1081,9 @@ const DEFAULT_JUTSUS = [
     return "SELOS1:" + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
   function decode(text) {
-    if (text.length > 1000000) throw new Error("O conteúdo é grande demais.");
+    if (text.length > 1000000) throw new Error("Texto grande demais.");
     const value = text.trim();
-    if (!value) throw new Error("Cole um código ou escolha um arquivo JSON.");
+    if (!value) throw new Error("Cola um código ou escolhe um arquivo.");
     let obj;
     try {
       if (value.startsWith("{")) obj = JSON.parse(value);
@@ -1100,14 +1094,14 @@ const DEFAULT_JUTSUS = [
         obj = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
       } else throw new Error("Formato inválido.");
     } catch (_) {
-      throw new Error("Não foi possível ler. Confira o código ou o arquivo JSON.");
+      throw new Error("Não foi possível ler. Confere o código ou o arquivo.");
     }
     return validateSetup(obj);
   }
 
   function validateSetup(obj) {
-    const fail = () => { throw new Error("Os dados enviados não são uma configuração válida do Treino de Selos."); };
-    if (!obj || typeof obj !== "object" || obj.app !== "treino-selos-nwe" || obj.version !== 1) fail();
+    const fail = () => { throw new Error("Esses dados não servem pra este treino."); };
+    if (!obj || typeof obj !== "object" || !["treino-selos", "treino-selos-nwe"].includes(obj.app) || obj.version !== 1) fail();
     if (!Array.isArray(obj.jutsus) || obj.jutsus.length > 200 || !Array.isArray(obj.combos) || obj.combos.length > 100) fail();
     const jutsuIds = new Set();
     const jutsus = obj.jutsus.map(j => {
@@ -1169,7 +1163,7 @@ const DEFAULT_JUTSUS = [
     resetJutsuForm();
     resetComboForm();
     $("last-time").textContent = "--";
-    changed("share-status", "Importação concluída: " + setup.jutsus.length + " jutsus e " + setup.combos.length + " combos.");
+    changed("share-status", "Importado: " + setup.jutsus.length + " jutsus e " + setup.combos.length + " combos.");
     $("import-text").value = "";
     $("import-file").value = "";
     updateShare();
@@ -1179,10 +1173,10 @@ const DEFAULT_JUTSUS = [
     try {
       const setup = decode(text);
       status("share-status", "");
-      ask("Importar " + setup.jutsus.length + " jutsus e " + setup.combos.length + " combos? Isso substitui suas listas atuais.", "Importar e substituir", () => applySetup(setup));
+      ask("Importar " + setup.jutsus.length + " jutsus e " + setup.combos.length + " combos? Vai trocar suas listas.", "Trocar", () => applySetup(setup));
     } catch (error) {
       closeAsk();
-      status("share-status", error.message || "Não foi possível importar.", true);
+      status("share-status", error.message || "Não deu pra importar.", true);
     }
   }
 
@@ -1223,7 +1217,7 @@ const DEFAULT_JUTSUS = [
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status("share-status", "Arquivo JSON exportado.");
+    status("share-status", "Arquivo baixado.");
   });
   $("import-button").addEventListener("click", () => importText($("import-text").value));
   $("import-file").addEventListener("change", async () => {
@@ -1262,5 +1256,8 @@ $("manage-main-slot").appendChild($("manage-confirm"));
   renderManage();
   renderSound();
   begin(pickFree(false));
+  try {
+    if (localStorage.getItem(OLD_STORE) !== null) save();
+  } catch (_) {}
   requestAnimationFrame(loop);
 })();
