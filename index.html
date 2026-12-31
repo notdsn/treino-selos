@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Treino de Selos - Naruto World Evolution</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">S</div>
+        <div>
+          <p class="eyebrow">Naruto World Evolution</p>
+          <h1>Treino de Selos</h1>
+        </div>
+      </div>
+      <nav class="modes" aria-label="Modo de treino">
+        <button id="mode-free" class="mode active" type="button" aria-pressed="true">Treino Livre</button>
+        <button id="mode-combo" class="mode" type="button" aria-pressed="false">Modo Combo</button>
+      </nav>
+      <button id="mute" class="button" type="button" aria-pressed="false">Som: ligado</button>
+    </header>
+
+    <p class="help">Clique na página e use o teclado. Isto é só treino, não mexe no jogo.</p>
+
+    <main class="layout">
+      <aside class="panel sidebar">
+        <section id="selection">
+          <h2>Escolha os jutsus</h2>
+          <p class="muted small">Marque os que você quer treinar.</p>
+          <fieldset>
+            <legend>Doton</legend>
+            <div id="list-doton" class="choices"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Outros</legend>
+            <div id="list-other" class="choices"></div>
+          </fieldset>
+          <div class="side-actions">
+            <button id="select-doton" class="button small-button" type="button">Só Doton</button>
+            <button id="select-all" class="button small-button" type="button">Todos</button>
+          </div>
+        </section>
+
+        <section id="combo-info" hidden>
+          <h2>Combo de Doton</h2>
+          <p class="muted small">Faça os três jutsus nesta ordem. O próximo aparece sozinho.</p>
+          <ol id="combo-list" class="combo-list"></ol>
+          <div class="combo-stats">
+            <div><span>Melhor combo</span><strong id="combo-best">--</strong></div>
+            <div><span>Média dos últimos 10</span><strong id="combo-avg">--</strong></div>
+          </div>
+          <p class="muted small">Se errar, só o jutsu atual recomeça. O tempo do combo continua contando.</p>
+        </section>
+      </aside>
+
+      <div class="content">
+        <section class="panel trainer" id="trainer" tabindex="-1" aria-label="Área de treino">
+          <div class="trainer-top">
+            <span id="context" class="tag">Doton</span>
+            <button id="skip" class="button small-button" type="button">Outro jutsu</button>
+          </div>
+
+          <div class="prompt">
+            <p class="muted" id="prompt-label">Digite os selos de</p>
+            <h2 id="jutsu-name">Iwakai</h2>
+            <p id="jutsu-alias" class="alias"></p>
+            <div id="keys" class="keys" aria-label="Selos"></div>
+            <p id="feedback" class="feedback" role="status" aria-live="polite">Comece pela primeira tecla.</p>
+            <button id="again" class="button primary" type="button" hidden>Treinar combo de novo</button>
+          </div>
+
+          <div class="timers">
+            <div><span id="timer-label">Tempo deste jutsu</span><strong id="timer">0 <small>ms</small></strong></div>
+            <div id="combo-timer-box" hidden><span>Tempo total do combo</span><strong id="combo-timer">0 <small>ms</small></strong></div>
+            <div><span>Último jutsu concluído</span><strong id="last-time">--</strong></div>
+          </div>
+
+          <div class="trainer-bottom">
+            <label class="toggle"><input id="memory" type="checkbox"><span>Esconder os selos (treinar de memória)</span></label>
+          </div>
+        </section>
+
+        <section class="summary" aria-label="Resumo">
+          <div class="panel stat"><span>Precisão</span><strong id="accuracy">--</strong></div>
+          <div class="panel stat"><span>Sequência sem errar</span><strong id="streak">0</strong></div>
+          <div class="panel stat"><span>Melhor sequência</span><strong id="best-streak">0</strong></div>
+          <div class="panel stat"><span>Jutsus concluídos</span><strong id="completed">0</strong></div>
+        </section>
+
+        <section class="panel results">
+          <div class="results-head">
+            <div>
+              <h2>Seus resultados</h2>
+              <p class="muted small" id="save-note">Ficam salvos neste navegador.</p>
+            </div>
+            <button id="reset" class="button small-button danger" type="button">Zerar resultados</button>
+          </div>
+          <div id="reset-confirm" class="confirm" hidden>
+            <span>Apagar todos os tempos e acertos salvos?</span>
+            <div>
+              <button id="reset-yes" class="button small-button danger" type="button">Sim, apagar</button>
+              <button id="reset-no" class="button small-button" type="button">Cancelar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Jutsu</th><th>Melhor tempo</th><th>Média dos últimos 10</th><th>Precisão</th></tr>
+              </thead>
+              <tbody id="stats-body"></tbody>
+            </table>
+          </div>
+          <p class="muted small note">O tempo conta da primeira até a última tecla. Jutsus de uma tecla ficam com 0 ms.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
