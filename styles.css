@@ -149,3 +149,61 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   .key { transition: none; animation: none !important; }
 }
+
+/* Personalização */
+.top { flex-wrap: wrap; gap: 16px; }
+.modes { flex-wrap: wrap; }
+.mode { padding: 11px 17px; }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+.field { display: flex; flex-direction: column; gap: 7px; color: var(--sand-light); font-size: 15px; font-weight: 600; min-width: 0; }
+input[type=text], select, textarea {
+  width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid #66503b;
+  border-radius: 9px; background: #1b140f; color: var(--sand-light);
+  font: inherit; font-weight: 400;
+}
+select:focus-visible, textarea:focus-visible, .capture:focus { outline: 3px solid var(--sand); outline-offset: 2px; }
+textarea { resize: vertical; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+.combo-title { margin-top: 20px; overflow-wrap: anywhere; }
+.choice-seq { overflow-wrap: anywhere; }
+.manage-grid { display: grid; grid-template-columns: minmax(320px, .85fr) minmax(0, 1.15fr); gap: 22px; align-items: start; }
+.editor { position: sticky; top: 20px; }
+.editor-form { display: grid; gap: 14px; margin-top: 20px; }
+.editor-form p { margin: 0; }
+.editor-form .primary { margin-top: 0; }
+.capture { min-height: 88px; display: grid; place-items: center; padding: 16px; text-align: center; border: 2px dashed #8d6c48; border-radius: 12px; background: #1b140f; color: var(--sand); font-size: 22px; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; width: 100%; }
+.capture:focus { border-style: solid; background: #392b20; }
+.capture-bottom { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.manage-list, .draft-list { display: grid; gap: 9px; }
+.draft-list { margin: 0; padding: 0; list-style: none; }
+.manage-item, .draft-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.025); }
+.manage-item.editing { border-color: var(--sand); background: rgba(228,196,149,.08); }
+.manage-info { min-width: 0; overflow-wrap: anywhere; }
+.manage-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.combo-description { display: block; margin-top: 5px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.form-status { margin: 0; min-height: 22px; font-size: 14px; line-height: 1.4; }
+.form-status.good { color: var(--green); }
+.form-status.bad { color: var(--red); }
+.manage-confirm { position: fixed; z-index: 20; left: 50%; top: 24px; transform: translateX(-50%); width: min(720px, calc(100% - 28px)); padding: 18px; box-shadow: 0 16px 60px rgba(0,0,0,.65); font-size: 16px; overflow-wrap: anywhere; }
+.share-dialog .manage-confirm { position: static; transform: none; width: 100%; margin-top: 16px; }
+.share-dialog { width: min(900px, calc(100% - 28px)); max-height: calc(100vh - 40px); padding: 24px; border: 1px solid #6c4f33; border-radius: 16px; background: #231b15; color: var(--sand-light); }
+.share-dialog::backdrop { background: rgba(8,5,3,.75); }
+.share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.share-grid section { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.share-grid h3 { margin: 0; font-size: 19px; color: var(--sand); }
+.share-grid .primary { margin: 0; justify-self: start; }
+.share-dialog > .form-status { margin-top: 16px; }
+input[type=file] { font-size: 14px; max-width: 100%; color: var(--muted); }
+input[type=file]::file-selector-button { margin-right: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--sand-light); cursor: pointer; }
+#jutsu-name { overflow-wrap: anywhere; }
+td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
+@media (max-width: 1000px) {
+  .manage-grid, .share-grid { grid-template-columns: 1fr; }
+  .editor { position: static; }
+}
+@media (max-width: 600px) {
+  .modes { display: grid; grid-template-columns: 1fr 1fr; }
+  .manage-item { align-items: flex-start; flex-direction: column; }
+  .draft-item { flex-wrap: wrap; }
+  .share-dialog { padding: 16px; }
+}

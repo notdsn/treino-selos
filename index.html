@@ -22,40 +22,43 @@
       <nav class="modes" aria-label="Modo de treino">
         <button id="mode-free" class="mode active" type="button" aria-pressed="true">Treino Livre</button>
         <button id="mode-combo" class="mode" type="button" aria-pressed="false">Modo Combo</button>
+<button id="nav-jutsus" class="mode" type="button" aria-pressed="false">Meus jutsus</button>
+<button id="nav-combos" class="mode" type="button" aria-pressed="false">Meus combos</button>
       </nav>
-      <button id="mute" class="button" type="button" aria-pressed="false">Som: ligado</button>
+      <div class="top-actions"><button id="share-open" class="button small-button" type="button">Exportar / Importar</button><button id="mute" class="button small-button" type="button" aria-pressed="false">Som: ligado</button></div>
     </header>
 
     <p class="help">Clique na página e use o teclado. Isto é só treino, não mexe no jogo.</p>
 
-    <main class="layout">
+    <main class="layout" id="training-layout">
       <aside class="panel sidebar">
         <section id="selection">
           <h2>Escolha os jutsus</h2>
           <p class="muted small">Marque os que você quer treinar.</p>
-          <fieldset>
+          <fieldset id="group-doton">
             <legend>Doton</legend>
             <div id="list-doton" class="choices"></div>
           </fieldset>
-          <fieldset>
-            <legend>Outros</legend>
-            <div id="list-other" class="choices"></div>
-          </fieldset>
+          <fieldset id="group-other"><legend>Outros</legend><div id="list-other" class="choices"></div></fieldset>
+<fieldset id="group-custom" hidden><legend>Criados por você</legend><div id="list-custom" class="choices"></div></fieldset>
           <div class="side-actions">
             <button id="select-doton" class="button small-button" type="button">Só Doton</button>
             <button id="select-all" class="button small-button" type="button">Todos</button>
           </div>
+<div class="side-actions"><button id="goto-jutsus" class="button small-button" type="button">Criar ou editar jutsus</button></div>
         </section>
 
         <section id="combo-info" hidden>
-          <h2>Combo de Doton</h2>
-          <p class="muted small">Faça os três jutsus nesta ordem. O próximo aparece sozinho.</p>
+          <label class="field" for="combo-select">Escolha o combo<select id="combo-select"></select></label>
+<h2 id="combo-title" class="combo-title">Combo de Doton</h2>
+<p class="muted small">Faça os jutsus nesta ordem. O próximo aparece sozinho.</p>
           <ol id="combo-list" class="combo-list"></ol>
           <div class="combo-stats">
             <div><span>Melhor combo</span><strong id="combo-best">--</strong></div>
             <div><span>Média dos últimos 10</span><strong id="combo-avg">--</strong></div>
           </div>
           <p class="muted small">Se errar, só o jutsu atual recomeça. O tempo do combo continua contando.</p>
+<div class="side-actions"><button id="goto-combos" class="button small-button" type="button">Criar ou editar combos</button></div>
         </section>
       </aside>
 
@@ -120,6 +123,118 @@
         </section>
       </div>
     </main>
+
+    <section id="manage-area" hidden>
+      <div id="manage-main-slot"></div>
+
+      <div id="manage-jutsus" class="manage-grid" hidden>
+        <section class="panel editor">
+          <h2 id="jutsu-form-title">Novo jutsu</h2>
+          <form id="jutsu-form" class="editor-form">
+            <label class="field" for="jutsu-name-input">Nome do jutsu
+              <input id="jutsu-name-input" type="text" maxlength="60" placeholder="Ex.: Shinra Tensei" autocomplete="off" required>
+            </label>
+            <label class="field" for="jutsu-keys">Teclas do jutsu
+              <input id="jutsu-keys" type="text" maxlength="150" placeholder="Ex.: Q D Q D" autocomplete="off" spellcheck="false" required>
+            </label>
+            <p class="muted small">Digite letras e números, separando com espaço ou juntos. Exemplo: Q D 2 F.</p>
+            <div class="field">
+              <span id="capture-label">Ou clique abaixo e aperte as teclas</span>
+              <div id="capture" class="capture" tabindex="0" role="button" aria-labelledby="capture-label capture-keys">
+                <span id="capture-keys">Clique aqui e aperte as teclas</span>
+              </div>
+            </div>
+            <div class="capture-bottom">
+              <span class="muted small">Backspace apaga a última tecla.</span>
+              <button id="capture-clear" class="button small-button" type="button">Limpar teclas</button>
+            </div>
+            <p id="jutsu-status" class="form-status" role="status" aria-live="polite"></p>
+            <div class="manage-actions">
+              <button id="jutsu-save" class="button primary" type="submit">Adicionar jutsu</button>
+              <button id="jutsu-cancel" class="button" type="button" hidden>Cancelar</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="results-head">
+            <div><h2>Meus jutsus</h2><p class="muted small">Estes são os jutsus disponíveis para treinar.</p></div>
+            <button id="restore-jutsus" class="button small-button" type="button">Restaurar padrão</button>
+          </div>
+          <div id="manage-jutsus-list" class="manage-list"></div>
+        </section>
+      </div>
+
+      <div id="manage-combos" class="manage-grid" hidden>
+        <section class="panel editor">
+          <h2 id="combo-form-title">Novo combo</h2>
+          <form id="combo-form" class="editor-form">
+            <label class="field" for="combo-name-input">Nome do combo
+              <input id="combo-name-input" type="text" maxlength="60" placeholder="Ex.: Combo principal" autocomplete="off" required>
+            </label>
+            <label class="field" for="combo-jutsu">Jutsu
+              <select id="combo-jutsu"></select>
+            </label>
+            <div><button id="combo-add" class="button small-button" type="button">Adicionar ao combo</button></div>
+            <ol id="combo-draft" class="draft-list"></ol>
+            <p id="combo-draft-empty" class="muted small">Adicione os jutsus na ordem em que quer treinar.</p>
+            <p id="combo-status" class="form-status" role="status" aria-live="polite"></p>
+            <div class="manage-actions">
+              <button id="combo-save" class="button primary" type="submit">Adicionar combo</button>
+              <button id="combo-cancel" class="button" type="button" hidden>Cancelar</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="results-head">
+            <div><h2>Meus combos</h2><p class="muted small">Escolha qual combo você quer treinar no Modo Combo.</p></div>
+            <button id="restore-combo" class="button small-button" type="button">Restaurar combo padrão</button>
+          </div>
+          <div id="manage-combos-list" class="manage-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <div id="manage-confirm" class="confirm manage-confirm" role="alertdialog" aria-labelledby="manage-confirm-text" hidden>
+      <span id="manage-confirm-text"></span>
+      <div>
+        <button id="manage-confirm-yes" class="button small-button danger" type="button">Confirmar</button>
+        <button id="manage-confirm-no" class="button small-button" type="button">Cancelar</button>
+      </div>
+    </div>
+
+    <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-title">
+      <div class="results-head">
+        <div>
+          <h2 id="share-title">Exportar e importar</h2>
+          <p class="muted small">Compartilhe seus jutsus e combos com seus amigos. Os seus tempos não são enviados.</p>
+        </div>
+        <button id="share-close" class="button small-button" type="button">Fechar</button>
+      </div>
+      <div class="share-grid">
+        <section>
+          <h3>Exportar</h3>
+          <label class="field" for="export-text">Código para compartilhar
+            <textarea id="export-text" rows="6" readonly spellcheck="false"></textarea>
+          </label>
+          <div class="manage-actions">
+            <button id="export-copy" class="button small-button" type="button">Copiar código</button>
+            <button id="export-file" class="button small-button" type="button">Baixar arquivo JSON</button>
+          </div>
+        </section>
+        <section>
+          <h3>Importar</h3>
+          <label class="field" for="import-text">Cole o código ou o conteúdo JSON
+            <textarea id="import-text" rows="6" spellcheck="false" placeholder="Cole aqui"></textarea>
+          </label>
+          <label class="field file-field" for="import-file">Ou escolha um arquivo JSON
+            <input id="import-file" type="file" accept=".json,application/json">
+          </label>
+          <button id="import-button" class="button primary small-button" type="button">Importar texto</button>
+        </section>
+      </div>
+      <p id="share-status" class="form-status" role="status" aria-live="polite"></p>
+    </dialog>
+
   </div>
 </body>
 </html>
