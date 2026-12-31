@@ -3,35 +3,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src https://faahtkdniowczjtwvsha.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Treino de Selos</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#11100e">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="ink-cloud ink-cloud-left" aria-hidden="true"></div>
+  <div class="ink-cloud ink-cloud-right" aria-hidden="true"></div>
   <div class="app">
     <header class="top">
       <div class="brand">
-        
+        <img class="brand-icon" src="assets/icone-pequeno.png" alt="Símbolo do Clã Yamishiro" width="88" height="88">
         <div>
-          
+          <p class="clan-name">Clã Yamishiro</p>
           <h1>Treino de Selos</h1>
         </div>
+      </div>
+      <div class="top-actions">
+        <div class="ninja-id"><span class="muted">Ninja</span><strong id="ninja-display"></strong></div>
+        <button id="change-ninja" class="button small-button" type="button">Trocar nome</button>
+        <button id="share-open" class="button small-button" type="button">Exportar / Importar</button>
+        <button id="mute" class="button small-button" type="button" aria-pressed="false">Som: ligado</button>
       </div>
       <nav class="modes" aria-label="Modo de treino">
         <button id="mode-free" class="mode active" type="button" aria-pressed="true">Treino Livre</button>
         <button id="mode-combo" class="mode" type="button" aria-pressed="false">Modo Combo</button>
-<button id="nav-jutsus" class="mode" type="button" aria-pressed="false">Meus jutsus</button>
-<button id="nav-combos" class="mode" type="button" aria-pressed="false">Meus combos</button>
+        <button id="nav-ranking" class="mode" type="button" aria-pressed="false">Ranking</button>
+        <button id="nav-jutsus" class="mode" type="button" aria-pressed="false">Meus jutsus</button>
+        <button id="nav-combos" class="mode" type="button" aria-pressed="false">Meus combos</button>
       </nav>
-      <div class="top-actions"><button id="share-open" class="button small-button" type="button">Exportar / Importar</button><button id="mute" class="button small-button" type="button" aria-pressed="false">Som: ligado</button></div>
     </header>
 
-    <p class="help">Clique na página e use o teclado. Isto é só treino, não mexe no jogo.</p>
+    <p class="help">Clica na página e usa o teclado. É só um treino, não mexe no jogo.</p>
+
+    <p id="rank-notice" class="rank-notice" role="status" aria-live="polite" hidden></p>
 
     <main class="layout" id="training-layout">
       <aside class="panel sidebar">
@@ -142,6 +154,37 @@
       </div>
     </main>
 
+    <section id="ranking-area" class="panel ranking-panel" aria-labelledby="ranking-title" hidden>
+      <div class="results-head">
+        <div>
+          <h2 id="ranking-title">Ranking</h2>
+          <p class="muted small">Os 20 melhores tempos do clã. Só entra quando você bate seu recorde.</p>
+        </div>
+        <button id="rank-refresh" class="button small-button" type="button">Atualizar</button>
+      </div>
+      <div class="ranking-filters">
+        <label class="field" for="rank-mode">Modo
+          <select id="rank-mode">
+            <option value="livre">Treino Livre</option>
+            <option value="combo">Modo Combo</option>
+            <option value="mouse">Modo mouse</option>
+          </select>
+        </label>
+        <div class="field">
+          <label id="rank-jutsu-label" for="rank-jutsu">Jutsu</label>
+          <select id="rank-jutsu"></select>
+        </div>
+      </div>
+      <p id="rank-status" class="rank-status" role="status" aria-live="polite"></p>
+      <div class="table-wrap" id="rank-table-wrap">
+        <table id="rank-table" hidden>
+          <thead><tr><th>Posição</th><th>Ninja</th><th>Tempo</th><th>Data</th></tr></thead>
+          <tbody id="rank-body"></tbody>
+        </table>
+      </div>
+      <p id="rank-own" class="muted small note" hidden></p>
+    </section>
+
     <section id="manage-area" hidden>
       <div id="manage-main-slot"></div>
 
@@ -251,6 +294,23 @@
         </section>
       </div>
       <p id="share-status" class="form-status" role="status" aria-live="polite"></p>
+    </dialog>
+
+    <dialog id="ninja-dialog" class="share-dialog ninja-dialog" aria-labelledby="ninja-title">
+      <img class="ninja-dialog-icon" src="assets/icone-pequeno.png" alt="" width="112" height="112">
+      <p class="clan-name">Clã Yamishiro</p>
+      <h2 id="ninja-title">Entrar</h2>
+      <form id="ninja-form" novalidate>
+        <label class="field" for="ninja-input">Nome do ninja
+          <input id="ninja-input" type="text" name="ninja" minlength="2" maxlength="24" autocomplete="off" spellcheck="false" required aria-describedby="ninja-error">
+        </label>
+        <p id="ninja-error" class="form-status bad" role="alert"></p>
+        <div class="ninja-actions">
+          <button id="ninja-cancel" class="button" type="button" hidden>Cancelar</button>
+          <button id="ninja-submit" class="button primary" type="submit">Entrar</button>
+        </div>
+      </form>
+      <p class="muted small">Seus melhores tempos aparecem no ranking com esse nome.</p>
     </dialog>
 
   </div>

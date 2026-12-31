@@ -314,6 +314,7 @@ const DEFAULT_JUTSUS = [
             comboTime = Math.round(now - comboStart);
             record(data.stats.combos[data.activeCombo], comboTime);
             phase = "combo-done";
+            submitRank(activeCombo().name, "combo", comboTime);
             feedback("Fechou em " + ms(comboTime) + ". Enter pra repetir.", "good");
           } else {
             phase = "success";
@@ -323,6 +324,7 @@ const DEFAULT_JUTSUS = [
         } else {
           phase = "success";
           feedback((newBest ? "Novo recorde: " : "Certo: ") + ms(shownTime) + ".", "good");
+          submitRank(current.name, "livre", shownTime);
           transition = setTimeout(advance, 700);
         }
       } else {
@@ -378,6 +380,7 @@ const DEFAULT_JUTSUS = [
     const tabs = {
       "mode-free": view === "train" && mode === "free",
       "mode-combo": view === "train" && mode === "combo",
+      "nav-ranking": view === "ranking",
       "nav-jutsus": view === "jutsus",
       "nav-combos": view === "combos"
     };
@@ -386,7 +389,8 @@ const DEFAULT_JUTSUS = [
       $(id).setAttribute("aria-pressed", String(active));
     });
     $("training-layout").hidden = view !== "train";
-    $("manage-area").hidden = view === "train";
+    $("manage-area").hidden = view !== "jutsus" && view !== "combos";
+    $("ranking-area").hidden = view !== "ranking";
     $("manage-jutsus").hidden = view !== "jutsus";
     $("manage-combos").hidden = view !== "combos";
     $("selection").hidden = mode !== "free";
@@ -484,6 +488,7 @@ const DEFAULT_JUTSUS = [
         comboTime = Math.round(now - comboStart);
         record(data.stats.combos[data.activeCombo], comboTime);
         phase = "combo-done";
+        submitRank(activeCombo().name, "combo", comboTime);
         feedback("Fechou em " + ms(comboTime) + ". Enter pra repetir.", "good");
       } else {
         phase = "success";
@@ -493,6 +498,7 @@ const DEFAULT_JUTSUS = [
     } else {
       phase = "success";
       feedback((newBest ? "Novo recorde: " : "Lançou: ") + ms(releaseTime) + ".", "good");
+      submitRank(current.name, "mouse", releaseTime);
       transition = setTimeout(advance, 1000);
     }
     $("mouse-seals").textContent = ms(shownTime);
@@ -527,7 +533,7 @@ const DEFAULT_JUTSUS = [
     if (data.mouseMode) event.preventDefault();
   });
   $("trainer").addEventListener("mousedown", event => {
-    if (!data.mouseMode || view !== "train" || $("share-dialog").open) return;
+    if (!data.mouseMode || view !== "train" || $("share-dialog").open || $("ninja-dialog").open) return;
     const target = event.target;
     if (target instanceof Element && target.closest("button, input, select, label")) return;
     event.preventDefault();
@@ -750,7 +756,7 @@ const DEFAULT_JUTSUS = [
   }
 
   document.addEventListener("keydown", (event) => {
-    if (view !== "train" || $("share-dialog").open) return;
+    if (view !== "train" || $("share-dialog").open || $("ninja-dialog").open) return;
     const focused = event.target;
     if (focused instanceof HTMLElement && (focused.isContentEditable || ["TEXTAREA", "SELECT"].includes(focused.tagName) ||
         (focused.tagName === "INPUT" && !["checkbox", "radio", "button"].includes(focused.type)))) return;
@@ -842,7 +848,7 @@ const DEFAULT_JUTSUS = [
   });
 
   document.addEventListener("click", (event) => {
-    if (event.detail === 0 || view !== "train" || $("share-dialog").open) return;
+    if (event.detail === 0 || view !== "train" || $("share-dialog").open || $("ninja-dialog").open) return;
     const target = event.target;
     if (target instanceof Element && target.closest("button, input, label")) {
       setTimeout(releaseFocus, 0);
@@ -1508,6 +1514,364 @@ $("share-dialog").addEventListener("close", () => {
 });
 $("manage-main-slot").appendChild($("manage-confirm"));
 
+  const RANK_URL = "https://faahtkdniowczjtwvsha.supabase.co/rest/v1/ranking";
+  const RANK_KEY = "sb_publishable_QPXRm-BPMPJ8dpdoI7SkDQ_ssfGoQOR";
+  const NINJA_STORE = "treino-selos-ninja";
+  const PB_STORE = "treino-selos-ranking-v1";
+
+  function ninjaLength(value) { return Array.from(value).length; }
+  function validNinja(value) { return typeof value === "string" && ninjaLength(value) >= 2 && ninjaLength(value) <= 24; }
+  function sameNinja(a, b) { return a.normalize("NFC").toLocaleLowerCase("pt-BR") === b.normalize("NFC").toLocaleLowerCase("pt-BR"); }
+
+  let ninja = "";
+  try {
+    const stored = localStorage.getItem(NINJA_STORE);
+    if (validNinja(stored)) ninja = stored;
+  } catch (_) {}
+
+  let rankBests = new Map();
+  function readRankBests() {
+    try {
+      const raw = localStorage.getItem(PB_STORE);
+      if (raw === null) return;
+      const stored = JSON.parse(raw);
+      if (!Array.isArray(stored)) return;
+      const next = new Map();
+      stored.forEach(item => {
+        if (Array.isArray(item) && typeof item[0] === "string" && item[1] &&
+            typeof item[1].time === "number" && Number.isFinite(item[1].time)) {
+          next.set(item[0], { time: item[1].time, pending: item[1].pending === true });
+        }
+      });
+      rankBests.forEach((value, key) => {
+        const other = next.get(key);
+        if (!other || value.time < other.time) next.set(key, value);
+        else if (value.time === other.time && !value.pending) other.pending = false;
+      });
+      rankBests = next;
+    } catch (_) {}
+  }
+  function saveRankBests() {
+    try { localStorage.setItem(PB_STORE, JSON.stringify(Array.from(rankBests.entries()))); } catch (_) {}
+  }
+  readRankBests();
+
+  async function rankRequest(query = "", body = null) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const headers = { apikey: RANK_KEY, Authorization: "Bearer " + RANK_KEY };
+      const options = { method: "GET", headers, signal: controller.signal, cache: "no-store" };
+      if (body) {
+        headers["Content-Type"] = "application/json";
+        headers.Prefer = "return=minimal";
+        options.method = "POST";
+        options.body = JSON.stringify(body);
+      }
+      const response = await fetch(RANK_URL + (query ? "?" + query : ""), options);
+      if (!response.ok) throw new Error("Ranking " + response.status);
+      return body ? null : await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function rankNotice(text) {
+    $("rank-notice").textContent = text;
+    $("rank-notice").hidden = !text;
+  }
+
+  let sendingRanks = null;
+  function flushRanks() {
+    if (sendingRanks) return sendingRanks;
+    sendingRanks = (async () => {
+      readRankBests();
+      let sent = false;
+      try {
+        for (const [id, value] of Array.from(rankBests.entries())) {
+          if (!value.pending) continue;
+          const [name, jutsu, modo] = JSON.parse(id);
+          await rankRequest("", { ninja: name, jutsu, modo, tempo_ms: value.time });
+          sent = true;
+          const latest = rankBests.get(id);
+          if (latest && latest.time === value.time) {
+            latest.pending = false;
+            saveRankBests();
+          } else if (latest && latest.time < value.time) {
+            latest.pending = true;
+            saveRankBests();
+          }
+        }
+        rankNotice("");
+      } catch (_) {
+        rankNotice(navigator.onLine
+          ? "Não deu pra mandar seu recorde pro ranking. Ele ficou salvo aqui e vai de novo depois."
+          : "Sem internet. Seu recorde ficou salvo aqui e vai pro ranking depois.");
+      } finally {
+        sendingRanks = null;
+      }
+      const pending = Array.from(rankBests.values()).some(v => v.pending);
+      if (sent && pending && !$("rank-notice").textContent) flushRanks();
+      if (sent && view === "ranking") loadRanking(false);
+    })();
+    return sendingRanks;
+  }
+
+  function submitRank(name, modo, time) {
+    time = Math.round(time);
+    if (!ninja || !Number.isFinite(time) || time < 150) return;
+    if (time > 60000) {
+      rankNotice("O ranking aceita tempos de até 60 segundos.");
+      return;
+    }
+    if (!name || ninjaLength(name) > 40) {
+      rankNotice("O ranking aceita nomes de jutsus e combos com até 40 letras.");
+      return;
+    }
+    if ($("rank-notice").textContent && /O ranking aceita/.test($("rank-notice").textContent)) rankNotice("");
+    readRankBests();
+    const existingPlayer = Array.from(rankBests.keys()).map(k => JSON.parse(k)[0]).find(n => sameNinja(n, ninja));
+    const id = JSON.stringify([existingPlayer || ninja, name, modo]);
+    const previous = rankBests.get(id);
+    if (previous && time >= previous.time) {
+      if (Array.from(rankBests.values()).some(v => v.pending)) flushRanks();
+      return;
+    }
+    rankBests.set(id, { time, pending: true });
+    saveRankBests();
+    const wasSending = sendingRanks;
+    if (wasSending) {
+      wasSending.then(() => {
+        if (Array.from(rankBests.values()).some(v => v.pending)) flushRanks();
+      });
+    } else flushRanks();
+  }
+
+  let rankMode = "livre";
+  let rankName = "";
+  let rankRequestId = 0;
+  let rankRows = [];
+  const remoteRankNames = { livre: new Set(), combo: new Set(), mouse: new Set() };
+
+  function localRankNames(modo) {
+    const items = modo === "combo" ? data.combos : JUTSUS;
+    const names = items.map(i => i.name);
+    const defaultsNames = modo === "combo" ? [DEFAULT_COMBO.name] : DEFAULT_JUTSUS.map(j => j.name);
+    return Array.from(new Set(names.concat(defaultsNames)));
+  }
+
+  function fillRankChoices() {
+    const local = localRankNames(rankMode);
+    const all = Array.from(new Set(local.concat(Array.from(remoteRankNames[rankMode]))));
+    if (!all.includes(rankName)) rankName = all[0] || "";
+    $("rank-jutsu-label").textContent = rankMode === "combo" ? "Combo" : "Jutsu";
+    fillSelect($("rank-jutsu"), all.map(n => ({ id: n, label: n })), rankName);
+    $("rank-mode").value = rankMode;
+  }
+
+  function renderRanking() {
+    const body = $("rank-body");
+    body.replaceChildren();
+    const best = new Map();
+    const sorted = rankRows.slice().sort((a, b) =>
+      a.tempo_ms - b.tempo_ms || new Date(a.created_at) - new Date(b.created_at));
+    sorted.forEach(row => {
+      const key = row.ninja.normalize("NFC").toLocaleLowerCase("pt-BR");
+      if (!best.has(key)) best.set(key, row);
+    });
+    const all = Array.from(best.values());
+    all.slice(0, 20).forEach((row, index) => {
+      const tr = document.createElement("tr");
+      const mine = !!ninja && sameNinja(row.ninja, ninja);
+      if (mine) tr.className = "rank-me";
+      const pos = el("td", "rank-pos", String(index + 1));
+      const name = el("td", "rank-name", row.ninja);
+      if (mine) name.appendChild(el("span", "rank-you", "você"));
+      const time = el("td", "rank-time", (row.tempo_ms / 1000).toFixed(3).replace(".", ",") + "s");
+      const date = new Date(row.created_at);
+      const dt = el("td", "rank-date", Number.isNaN(date.getTime()) ? "--" :
+        date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }));
+      tr.append(pos, name, time, dt);
+      body.appendChild(tr);
+    });
+    $("rank-table").hidden = all.length === 0;
+    const mineIndex = all.findIndex(row => ninja && sameNinja(row.ninja, ninja));
+    $("rank-own").hidden = mineIndex < 20;
+    if (mineIndex >= 20) {
+      $("rank-own").textContent = "Você tá em " + (mineIndex + 1) + "º com " +
+        (all[mineIndex].tempo_ms / 1000).toFixed(3).replace(".", ",") + "s.";
+    }
+  }
+
+  async function loadRanking(retry = true) {
+    const requestId = ++rankRequestId;
+    const modo = rankMode;
+    const name = rankName;
+    rankRows = [];
+    renderRanking();
+    if (!name) {
+      $("rank-status").textContent = "Nenhum combo pra mostrar.";
+      $("rank-status").hidden = false;
+      $("rank-refresh").disabled = false;
+      return;
+    }
+    $("rank-status").textContent = "Carregando...";
+    $("rank-status").hidden = false;
+    $("rank-refresh").disabled = true;
+    try {
+      if (retry && Array.from(rankBests.values()).some(v => v.pending)) flushRanks();
+      const rows = [];
+      let offset = 0;
+      while (true) {
+        const params = new URLSearchParams({
+          select: "id,ninja,jutsu,modo,tempo_ms,created_at",
+          jutsu: "eq." + name,
+          modo: "eq." + modo,
+          order: "tempo_ms.asc,created_at.asc,id.asc",
+          limit: "1000",
+          offset: String(offset)
+        });
+        const page = await rankRequest(params.toString());
+        if (requestId !== rankRequestId) return;
+        if (!Array.isArray(page)) throw new Error("Resposta inválida");
+        page.forEach(row => {
+          if (row && typeof row.ninja === "string" && typeof row.tempo_ms === "number") rows.push(row);
+        });
+        const unique = new Set(rows.map(row => row.ninja.normalize("NFC").toLocaleLowerCase("pt-BR")));
+        if (page.length < 1000) break;
+        offset += page.length;
+        if (unique.size >= 20) break;
+      }
+      rankRows = rows;
+      renderRanking();
+      $("rank-status").textContent = rows.length ? "" : "Ninguém marcou tempo aqui ainda.";
+      $("rank-status").hidden = rows.length > 0;
+    } catch (_) {
+      if (requestId !== rankRequestId) return;
+      rankRows = [];
+      renderRanking();
+      $("rank-status").textContent = navigator.onLine
+        ? "Não deu pra carregar o ranking. Tenta atualizar daqui a pouco."
+        : "Sem internet. O treino funciona normal.";
+      $("rank-status").hidden = false;
+    } finally {
+      if (requestId === rankRequestId) $("rank-refresh").disabled = false;
+    }
+  }
+
+  async function loadOtherRankNames() {
+    const modo = rankMode;
+    try {
+      const names = new Set();
+      let offset = 0;
+      while (true) {
+        const params = new URLSearchParams({
+          select: "jutsu", modo: "eq." + modo, order: "id.asc",
+          limit: "1000", offset: String(offset)
+        });
+        const page = await rankRequest(params.toString());
+        if (!Array.isArray(page)) return;
+        page.forEach(row => { if (row && typeof row.jutsu === "string") names.add(row.jutsu); });
+        if (page.length < 1000 || offset >= 9000) break;
+        offset += page.length;
+      }
+      remoteRankNames[modo] = names;
+      if (view === "ranking" && rankMode === modo) fillRankChoices();
+    } catch (_) {}
+  }
+
+  function openRanking() {
+    if (view !== "ranking") {
+      rankMode = mode === "combo" ? "combo" : data.mouseMode ? "mouse" : "livre";
+      const selected = mode === "combo" ? activeCombo() : current;
+      rankName = selected ? selected.name : "";
+    }
+    view = "ranking";
+    closeAsk();
+    cancelHold();
+    restart();
+    render();
+    window.scrollTo(0, 0);
+    fillRankChoices();
+    loadRanking();
+    loadOtherRankNames();
+  }
+
+  $("nav-ranking").addEventListener("click", openRanking);
+  $("rank-mode").addEventListener("change", () => {
+    const previous = rankMode;
+    rankMode = ["livre", "combo", "mouse"].includes($("rank-mode").value) ? $("rank-mode").value : "livre";
+    if ((previous === "combo") !== (rankMode === "combo")) rankName = "";
+    fillRankChoices();
+    loadRanking(false);
+    loadOtherRankNames();
+  });
+  $("rank-jutsu").addEventListener("change", () => {
+    rankName = $("rank-jutsu").value;
+    loadRanking(false);
+  });
+  $("rank-refresh").addEventListener("click", () => {
+    fillRankChoices();
+    loadRanking();
+    loadOtherRankNames();
+  });
+  window.addEventListener("online", () => {
+    if (Array.from(rankBests.values()).some(v => v.pending)) flushRanks();
+    if (view === "ranking") loadRanking(false);
+  });
+
+  function renderNinja() {
+    $("ninja-display").textContent = ninja;
+  }
+
+  function openNinjaDialog() {
+    cancelHold();
+    const changing = !!ninja;
+    $("ninja-input").value = ninja;
+    $("ninja-error").textContent = "";
+    $("ninja-cancel").hidden = !changing;
+    $("ninja-submit").textContent = changing ? "Salvar" : "Entrar";
+    $("ninja-title").textContent = changing ? "Trocar nome" : "Entrar";
+    if (!$("ninja-dialog").open) $("ninja-dialog").showModal();
+    $("ninja-input").focus();
+    if (changing) $("ninja-input").select();
+  }
+
+  $("change-ninja").addEventListener("click", openNinjaDialog);
+  $("ninja-cancel").addEventListener("click", () => {
+    if (ninja) $("ninja-dialog").close();
+  });
+  $("ninja-dialog").addEventListener("cancel", event => {
+    if (!ninja) event.preventDefault();
+  });
+  $("ninja-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const value = $("ninja-input").value.trim();
+    if (!validNinja(value)) {
+      $("ninja-error").textContent = "Escreve um nome de 2 a 24 letras.";
+      $("ninja-input").focus();
+      return;
+    }
+    ninja = value;
+    try { localStorage.setItem(NINJA_STORE, ninja); } catch (_) {}
+    renderNinja();
+    if (view === "ranking") renderRanking();
+    $("ninja-dialog").close();
+  });
+  $("ninja-dialog").addEventListener("close", () => {
+    if (!ninja) {
+      openNinjaDialog();
+      return;
+    }
+    releaseFocus();
+  });
+
+  function startRanking() {
+    renderNinja();
+    if (!ninja) openNinjaDialog();
+    if (Array.from(rankBests.values()).some(v => v.pending)) setTimeout(() => flushRanks(), 0);
+  }
+
   $("memory").checked = data.memory;
   renderChoices();
   renderManage();
@@ -1516,5 +1880,6 @@ $("manage-main-slot").appendChild($("manage-confirm"));
   try {
     if (localStorage.getItem(OLD_STORE) !== null) save();
   } catch (_) {}
+  startRanking();
   requestAnimationFrame(loop);
 })();
